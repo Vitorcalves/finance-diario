@@ -4,7 +4,7 @@
     "slug": "finance-diario",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo-financas-diaria.svg",
+    "icon": "./assets/logo-financas-diaria.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -16,8 +16,8 @@
     "android": {
       "package": "com.anonymous.financediario",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo-financas-diaria.svg",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/logo-financas-diaria-adaptive.png",
+        "backgroundColor": "#2C54C8"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -55,7 +55,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/logo-financas-diaria.svg",
+          "image": "./assets/logo-financas-diaria.png",
           "imageWidth": 128,
           "backgroundColor": "#f2f5f3",
           "dark": {

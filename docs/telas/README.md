@@ -58,19 +58,33 @@ Cada arquivo tem o nome da pasta da tela em `src/views/`.
 4. Em desenvolvimento, o banco pode ser inspecionado pelo Drizzle Studio (`useDrizzleStudio`).
 
 **Tela de abertura (splash).** É nativa, do `expo-splash-screen`, e a configuração fica no plugin dele, em `app.json`
-(o bloco `splash` saiu: o Expo 58 já o ignorava). Mostra a logo (`assets/logo.png`) com 128 dp no fundo do tema:
-`#f2f5f3` no claro e `#0b1210` no escuro.
+(o bloco `splash` saiu: o Expo 58 já o ignorava). Mostra a logo (`assets/logo-financas-diaria.png`) com 128 dp no
+fundo do tema: `#f2f5f3` no claro e `#0b1210` no escuro.
 
 - O `App.tsx` chama `SplashScreen.preventAutoHideAsync()` ao ser carregado e `SplashScreen.hide()` quando o banco, o
   tema e a fonte estão prontos, com as rotas já montadas: o splash sai direto para o app, sem passar pelo indicador.
 - Se a inicialização do banco falhar, o splash também sai e fica o indicador, como antes (o erro vai para o console).
 - O modo do splash (claro ou escuro) é o do aparelho: o sistema o desenha antes de o app ler a preferência gravada.
   Com "Claro" ou "Escuro" forçado no Menu, a abertura pode vir no outro modo.
-- No Android 12 ou mais novo, só aparece o círculo central de 192 dp do ícone do splash. A logo é quadrada e cabe nele
-  até uns 160 dp de largura; acima disso os cantos são cortados.
+- No Android 12 ou mais novo, só aparece o círculo central de 192 dp do ícone do splash. A logo é um quadrado de cantos
+  arredondados e cabe nele até uns 155 dp de largura; acima disso os cantos são cortados.
 - Imagem, tamanho e cores viram arquivos nativos: depois de mudar o plugin, rodar
   `npx expo prebuild --platform android` e gerar um novo build (`npm run android`). Num build anterior ao
   `expo-splash-screen` as chamadas do `App.tsx` não fazem nada e a abertura fica como era.
+
+**Ícone do app.** A arte original é `assets/logo-financas-diaria.svg`, mas o prebuild só aceita PNG ou JPG no
+`icon`, no `adaptiveIcon` e no `image` do splash (com SVG ele para com "Invalid mimeType for image"). Por isso o
+`app.json` usa dois PNGs de 1024×1024 gerados a partir do SVG:
+
+- `logo-financas-diaria.png`: o SVG inteiro (quadrado azul `#2C54C8` de cantos arredondados, com o anel verde). É o
+  `icon` e a imagem do splash.
+- `logo-financas-diaria-adaptive.png`: o `foregroundImage` do ícone adaptativo do Android. É o mesmo desenho sem o
+  fundo azul e com margem: a arte de 512 ocupa os 72 dp centrais da tela de 108 dp, e o anel com a sombra fica dentro
+  da zona segura de 66 dp. O fundo vem do `backgroundColor` (`#2C54C8`), e o launcher aplica a máscara (círculo,
+  squircle etc.) sem cortar o anel.
+- Ao mudar o SVG, gerar os dois PNGs de novo (qualquer exportador de SVG serve; aqui foi uma captura do Edge headless
+  em 1024×1024 com fundo transparente). Para o adaptativo, tirar o `<rect>` do fundo e trocar o `viewBox` para
+  `-128 -128 768 768`. Depois, prebuild e novo build, como no splash.
 
 ### Navegação (`src/routes/AppRoutes.tsx`)
 

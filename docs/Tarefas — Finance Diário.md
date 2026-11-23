@@ -53,6 +53,40 @@ Em ordem: a primeira tarefa não concluída é a próxima a fazer.
   trazem só os ativos e as telas de histórico pedem `{ comExcluidos: true }` (`src/models/exclusaoLogica.ts`; regra em
   [docs/telas](telas/README.md), seção "Exclusão lógica dos cadastros"). Os alertas dos quatro cadastros dizem o que
   sai e o que fica. Não há tela para desfazer uma exclusão.
+- [ ] **12. Criptografar o backup exportado:** o JSON de Integração › Exportar sai em texto puro, com o banco inteiro
+  (inclusive o `api_token`, ver S4), para o Drive, os Downloads ou o WhatsApp. Cifrar o arquivo com a senha de
+  `EXPO_PUBLIC_SENHA_BACKUP`, no `.env.local`, que fica fora do git (o `.gitignore` já ignora `.env*.local`).
+    - Formato: envelope JSON `finance-diario-backup-cifrado`, versão 1, com os parâmetros do scrypt (sal aleatório por
+      arquivo), o nonce e os dados em base64. Cifra AES-256-GCM, que também acusa senha errada e arquivo alterado.
+      Bibliotecas `@noble/ciphers` e `@noble/hashes` (JS puro, auditadas, sem dependências): rodam no Hermes e nos
+      testes em Node, sem build nativo. O aleatório vem do `react-native-get-random-values`, que já está instalado.
+    - Exportar: sem a variável, recusar com uma mensagem clara; nunca exportar em claro sem avisar.
+    - Importar: reconhecer o envelope (arquivo escolhido ou JSON colado) e tentar a senha do env; se não abrir (backup
+      feito com uma senha antiga), pedir a senha. O JSON em claro dos backups antigos continua aceito.
+    - Código: só um ponto lê `process.env.EXPO_PUBLIC_SENHA_BACKUP`, escrito por extenso (o Metro só troca o valor
+      assim). O módulo de criptografia recebe a senha por parâmetro, e os testes passam uma fixa.
+    - Versionar um `.env.example` com a variável vazia e pôr `.env` no `.gitignore` (hoje só `.env*.local` está lá).
+    - Medir o scrypt no aparelho e calibrar os parâmetros para levar de 1 a 2 segundos.
+    - Fica de fora: as 5 cópias automáticas de `backups/` (ficam ao lado do banco, que também está em claro), o Auto
+      Backup do Android (`allowBackup="true"`; o Google cifra com o bloqueio de tela) e o `POST /sync` (vai por
+      `http://` e a API precisa ler os dados; o caminho ali é HTTPS ou túnel).
+    - Cuidados: variável `EXPO_PUBLIC_` vai dentro do bundle, então quem tiver o APK lê a senha. Não compartilhar o APK
+      nem buildar no EAS na nuvem com ela. Guardar o `.env.local` num gerenciador de senhas, e as senhas antigas depois
+      de trocar: sem a senha, o backup não abre. Trocar o valor pede `npx expo start --clear` e, no release, um build
+      novo.
+    - **Feito em 16/11/2026 (código e testes):** `src/models/backupCifrado.ts` (envelope, scrypt e AES-256-GCM pelo
+      `@noble` 2.4.0, base64 próprio) e `src/models/senhaBackup.ts` (único ponto que lê a variável). O Exportar cifra o
+      JSON e mostra o tempo da derivação da chave; sem a senha, avisa e não exporta. O Importar reconhece o envelope,
+      tenta a senha do app e, se não abrir, pede a senha (`SenhaDoBackup`); o JSON em claro continua aceito.
+      `.env.example` versionado e `.env` no `.gitignore`. Testes em `backupCifrado.test.ts` (inclui abrir e montar o
+      envelope com o `crypto` do Node) e `senhaBackup.test.ts`. O bundle Android do Metro compila para o Hermes com as
+      bibliotecas novas e com a senha embutida. Detalhes em [docs/telas/Integracao.md](telas/Integracao.md), seções
+      "Backup cifrado" e "Senha do backup".
+    - **Falta o que só o aparelho mostra:** criar o `.env.local` com a senha (copiar o `.env.example`), reiniciar com
+      `npx expo start --clear`, exportar e importar uma vez e calibrar o `SCRYPT_PADRAO`. O valor inicial (N = 2^13,
+      r = 8, p = 1) saiu de uma medida no computador sem JIT (1,5 s). O tempo real aparece em Exportar ("chave
+      derivada em X s"): abaixo de 1 s, dobrar o N; acima de 2 s, cortar pela metade. Medir no build de release: o de
+      desenvolvimento costuma ser mais lento. O fluxo não foi testado no emulador nem no aparelho.
 - [ ] **8. Apagar preço do histórico:** nenhuma tela apaga um registro do histórico de preços. Um preço digitado errado
   (R$
   249,00 no lugar de R$ 24,90) fica para sempre na Análise de preços e vira um salto na Inflação pessoal. O model

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Button, Text } from '../../../components/ui';
 import { fontSize, makeStyles, spacing, useTheme } from '../../../theme';
 import type { ResultadoExportacao } from '../types';
+import Aviso from './Aviso';
 import CaixaJson from './CaixaJson';
 import ResumoTabelas from './ResumoTabelas';
 
@@ -14,6 +15,8 @@ import ResumoTabelas from './ResumoTabelas';
 const LIMITE_EXIBICAO_DIRETA = 150000;
 
 type ExportarPainelProps = {
+  /** `false` quando o app foi gerado sem a senha do backup: o painel avisa e nao exporta. */
+  senhaConfigurada: boolean;
   exportacao: ResultadoExportacao | null;
   carregando: boolean;
   /** Enquanto o sistema grava/compartilha o arquivo, travamos os dois botoes de entrega. */
@@ -31,11 +34,17 @@ const formatarDataHora = (iso: string): string => {
   return Number.isNaN(data.getTime()) ? iso : data.toLocaleString('pt-BR');
 };
 
+/** Ex.: `1,4 s`. */
+const formatarSegundos = (ms: number): string =>
+  `${(ms / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+
 /**
- * Aba de exportacao: gera o JSON do banco e o entrega para copiar, salvar ou
- * compartilhar, ou grava um backup na pasta do proprio app.
+ * Aba de exportacao: gera o JSON do banco, cifrado com a senha do backup, e o
+ * entrega para copiar, salvar ou compartilhar; ou grava um backup na pasta do
+ * proprio app.
  */
 export default function ExportarPainel({
+  senhaConfigurada,
   exportacao,
   carregando,
   salvandoArquivo,
@@ -56,15 +65,24 @@ export default function ExportarPainel({
   return (
     <View style={styles.painel}>
       <Text style={sharedStyles.sectionHint}>
-        Lê todas as tabelas do banco e monta um JSON único. Salve como arquivo para guardar um
-        backup, compartilhe como texto para enviar pelo chat, ou selecione o texto para copiar.
-        “Criar backup no app” guarda uma cópia aqui mesmo, que pode ser restaurada em Importar.
+        Lê todas as tabelas do banco e monta um JSON único, cifrado com a senha do backup: sem ela o
+        arquivo não abre. Salve como arquivo para guardar um backup, compartilhe como texto para
+        enviar pelo chat, ou selecione o texto para copiar. “Criar backup no app” guarda uma cópia
+        aqui mesmo, sem cifra, que pode ser restaurada em Importar.
       </Text>
 
+      {senhaConfigurada ? null : (
+        <Aviso titulo="Senha do backup não configurada">
+          O backup exportado é cifrado com a senha de EXPO_PUBLIC_SENHA_BACKUP, e este app foi
+          gerado sem ela. Crie o arquivo .env.local na pasta do projeto (modelo em .env.example),
+          reinicie com “npx expo start --clear” e, no app instalado, gere um build novo.
+        </Aviso>
+      )}
+
       <Button
-        label={carregando ? 'Gerando...' : 'Gerar JSON do banco'}
+        label={carregando ? 'Gerando...' : 'Gerar backup cifrado'}
         onPress={onGerar}
-        disabled={carregando}
+        disabled={carregando || !senhaConfigurada}
       />
 
       <Button
@@ -82,6 +100,10 @@ export default function ExportarPainel({
             <Text style={styles.metadado}>Gerado em {formatarDataHora(exportacao.geradoEm)}</Text>
             <Text style={styles.metadado}>
               {exportacao.json.length.toLocaleString('pt-BR')} caracteres
+            </Text>
+            <Text style={styles.metadado}>
+              Cifrado com a senha do backup (chave derivada em{' '}
+              {formatarSegundos(exportacao.derivacaoMs)})
             </Text>
           </View>
 

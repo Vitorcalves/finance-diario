@@ -23,28 +23,37 @@ const MODOS: OpcaoSegmento<ModoIntegracao>[] = [
   { valor: 'ia', rotulo: 'IA' },
 ];
 
-/** Integracao: extrai o banco como JSON, sobrescreve a partir de um JSON, envia para a API ou pergunta a IA. */
+/**
+ * Integracao: extrai o banco como JSON cifrado, sobrescreve a partir de um
+ * JSON, envia para a API ou pergunta a IA.
+ */
 export default function IntegracaoView(): React.ReactNode {
   const { sharedStyles } = useTheme();
   const navigation = useNavigation();
   const [modo, setModo] = useState<ModoIntegracao>('exportar');
   const {
+    senhaConfigurada,
     exportacao,
     exportando,
     gerarExportacao,
     compartilharExportacao,
-    salvandoArquivo, // ← novo
-    salvarArquivoExportacao, // ← novo
+    salvandoArquivo,
+    salvarArquivoExportacao,
     criandoBackup,
     criarBackup,
     textoImportacao,
     setTextoImportacao,
     previa,
     importando,
+    validando,
     validarImportacao,
+    pedidoDeSenha,
+    senhaImportacao,
+    setSenhaImportacao,
+    abrirComSenha,
     confirmarImportacao,
     limparImportacao,
-    escolherArquivoImportacao, // ← novo (para a prop onEscolherArquivo do ImportarPainel)
+    escolherArquivoImportacao,
     backupsAutomaticos,
     erroBackupsAutomaticos,
     backupEmUso,
@@ -82,6 +91,7 @@ export default function IntegracaoView(): React.ReactNode {
 
           {modo === 'exportar' ? (
             <ExportarPainel
+              senhaConfigurada={senhaConfigurada}
               exportacao={exportacao}
               carregando={exportando}
               salvandoArquivo={salvandoArquivo}
@@ -117,10 +127,15 @@ export default function IntegracaoView(): React.ReactNode {
               onChangeTexto={setTextoImportacao}
               previa={previa}
               carregando={importando}
-              onValidar={validarImportacao}
+              validando={validando}
+              onValidar={(): void => void validarImportacao()}
               onImportar={(): void => confirmarImportacao()}
               onLimpar={limparImportacao}
               onEscolherArquivo={(): void => void escolherArquivoImportacao()}
+              pedidoDeSenha={pedidoDeSenha}
+              senha={senhaImportacao}
+              onChangeSenha={setSenhaImportacao}
+              onAbrirComSenha={(): void => void abrirComSenha()}
               backupsAutomaticos={backupsAutomaticos}
               erroBackupsAutomaticos={erroBackupsAutomaticos}
               backupEmUso={backupEmUso}

@@ -71,7 +71,7 @@ abre o documento detalhado da tela, em `docs/telas/`.
 | Menu     | Planos               | [Planos](telas/Planos.md)                             | Assinaturas e parcelas   | Assinaturas e acompanhamento de parcelamentos                   |
 | Menu     | Contas               | [Contas](telas/Contas.md)                             | Contas                   | Caixas, reservas de investimento e cartões                      |
 | Menu     | Faturas              | [Faturas](telas/Faturas.md)                           | Faturas — nome do cartão | Faturas de um cartão e pagamento                                |
-| Menu     | Integracao           | [Integracao](telas/Integracao.md)                     | Integração               | Exportar/importar JSON, API e perguntas à IA                    |
+| Menu     | Integracao           | [Integracao](telas/Integracao.md)                     | Integração               | Exportar (cifrado)/importar JSON, API e perguntas à IA          |
 | Menu     | Tags                 | [Tags](telas/Tags.md)                                 | Tags                     | Tags de eventos e quanto custou cada um                         |
 | —        | (sem rota)           | [More](telas/More.md)                                 | Mais funcionalidades     | Placeholder "Em construção", não está em nenhuma rota           |
 
@@ -237,10 +237,14 @@ formulário.
 - Os dados ficam nas tabelas `tags` e `transacoes_tags` (desde a migration 001; a 018 impede a mesma tag duas vezes no
   mesmo lançamento) e entram no backup em JSON.
 
-**Integração** — quatro modos num seletor: Exportar (JSON para arquivo), Importar (validar e sobrescrever o banco), API
-(`POST /sync`) e IA (`POST /ia/consultar`, com modo de raciocínio).
+**Integração** — quatro modos num seletor: Exportar (JSON cifrado para arquivo), Importar (validar e sobrescrever o
+banco), API (`POST /sync`) e IA (`POST /ia/consultar`, com modo de raciocínio).
 
-- Exportar também tem "Criar backup no app", que grava uma cópia na pasta de backups do app, sem gerar arquivo.
+- O arquivo exportado sai cifrado com a senha de `EXPO_PUBLIC_SENHA_BACKUP` (scrypt + AES-256-GCM); sem a senha no
+  app, o Exportar avisa e não gera. O Importar abre o backup cifrado com a senha do app e, se ela não abrir (backup de
+  uma senha antiga), pede a senha; o JSON em claro dos backups antigos continua aceito.
+- Exportar também tem "Criar backup no app", que grava uma cópia na pasta de backups do app, sem gerar arquivo e sem
+  cifra.
 - Importar começa pelos backups salvos no app (data e motivo de cada um); "Restaurar" pede confirmação e sobrescreve o
   banco com a cópia escolhida.
 

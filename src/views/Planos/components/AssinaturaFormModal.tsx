@@ -9,7 +9,9 @@ import { BottomSheet, Button, ChipSelector, Text, TextInput } from '../../../com
 import type { CategoriaLancamento } from '../../../models/categoriasLancamento';
 import type { Conta } from '../../../models/contas';
 import type { Empresa } from '../../../models/empresas';
+import type { PlanoPagamento } from '../../../models/planosPagamento';
 import { useTheme } from '../../../theme';
+import { formatarData } from '../../../utils/format';
 import { type FrequenciaPlano, ROTULO_FREQUENCIA } from '../../../utils/parcelas';
 import type { DadosFormularioAssinatura } from '../types';
 
@@ -25,32 +27,59 @@ type AssinaturaFormModalProps = {
   /** Contas caixa e cartoes ativas: quem paga a cobranca (ou recebe o salario). */
   contas: Conta[];
   salvando: boolean;
+  /**
+   * Assinatura em andamento a editar (reajuste, tarefa S7). Lido so na
+   * montagem: troque a `key` do painel ao abrir. Ausente = assinatura nova.
+   */
+  planoInicial?: PlanoPagamento | null;
+  /** Data da proxima cobranca do plano editado, para dizer de quando vale. */
+  proximaCobranca?: string | null;
   onFechar: () => void;
-  /** Devolve `true` quando a assinatura foi criada, o que fecha o painel. */
+  /** Devolve `true` quando a assinatura foi gravada, o que fecha o painel. */
   onSalvar: (dados: DadosFormularioAssinatura) => Promise<boolean>;
 };
 
-/** Cadastro de uma assinatura: valor, ritmo e data da primeira cobranca. */
+/**
+ * Cadastro de uma assinatura: valor, ritmo e data da primeira cobranca. Com
+ * `planoInicial`, edita a assinatura: valor, descricao, conta, categoria e
+ * empresa mudam so nas cobrancas que ainda nao venceram; tipo, frequencia e
+ * 1a cobranca ficam como estao.
+ */
 export default function AssinaturaFormModal({
   visivel,
   empresas,
   categorias,
   contas,
   salvando,
+  planoInicial = null,
+  proximaCobranca = null,
   onFechar,
   onSalvar,
 }: AssinaturaFormModalProps): React.ReactNode {
   const { sharedStyles } = useTheme();
-  const [descricao, setDescricao] = useState('');
-  const [empresaId, setEmpresaId] = useState<string | null>(null);
-  const [valor, setValor] = useState('');
-  const [dataInicio, setDataInicio] = useState(dayjs().format('YYYY-MM-DD'));
+  const editando = planoInicial !== null;
+  const [descricao, setDescricao] = useState(planoInicial?.descricao ?? '');
+  const [empresaId, setEmpresaId] = useState<string | null>(planoInicial?.empresa_id ?? null);
+  const [valor, setValor] = useState(
+    planoInicial ? Math.abs(planoInicial.valor_parcela).toFixed(2) : '',
+  );
+  const [dataInicio, setDataInicio] = useState(
+    planoInicial?.data_inicio ?? dayjs().format('YYYY-MM-DD'),
+  );
   const [dataInputKey, setDataInputKey] = useState(0);
-  const [frequencia, setFrequencia] = useState<FrequenciaPlano>('mensal');
-  const [categoriaId, setCategoriaId] = useState<string | null>(CATEGORIA_PADRAO);
-  const [contaId, setContaId] = useState<string | null>(null);
+  const [frequencia, setFrequencia] = useState<FrequenciaPlano>(
+    planoInicial?.frequencia ?? 'mensal',
+  );
+  const [categoriaId, setCategoriaId] = useState<string | null>(
+    planoInicial ? (planoInicial.categoria_id ?? null) : CATEGORIA_PADRAO,
+  );
+  const [contaId, setContaId] = useState<string | null>(
+    planoInicial ? (planoInicial.conta_destino_id ?? planoInicial.conta_id ?? null) : null,
+  );
   /** Salario (entrada programada): o valor entra no caixa escolhido todo mes. */
-  const [modo, setModo] = useState<'gasto' | 'salario'>('gasto');
+  const [modo, setModo] = useState<'gasto' | 'salario'>(
+    planoInicial?.conta_destino_id ? 'salario' : 'gasto',
+  );
 
   const ehSalario = modo === 'salario';
   const caixas = contas.filter((conta) => conta.tipo === 'caixa');
@@ -88,7 +117,8 @@ export default function AssinaturaFormModal({
         valor: Number(valor) || 0,
         dataInicio,
         frequencia,
-        intervalo: 1,
+        // Na edicao o ritmo nao muda: o intervalo continua o do plano.
+        intervalo: planoInicial?.intervalo ?? 1,
         contaId,
         contaDestinoId: ehSalario && caixas.some((conta) => conta.id === contaId) ? contaId : null,
       });
@@ -104,13 +134,17 @@ export default function AssinaturaFormModal({
     <BottomSheet
       visivel={visivel}
       onFechar={onFechar}
-      titulo="Nova assinatura"
-      subtitulo="Streaming, academia, plano do celular..."
+      titulo={editando ? 'Editar assinatura' : 'Nova assinatura'}
+      subtitulo={
+        editando
+          ? `Vale a partir da próxima cobrança${proximaCobranca ? ` (${formatarData(proximaCobranca)})` : ''}. As que já venceram ficam como estão.`
+          : 'Streaming, academia, plano do celular...'
+      }
       rodape={
         <View style={sharedStyles.actionsRow}>
           <Button label="Cancelar" variant="secondary" flex onPress={onFechar} />
           <Button
-            label="Salvar assinatura"
+            label={editando ? 'Salvar alterações' : 'Salvar assinatura'}
             icon="checkmark"
             loading={salvando}
             flex
@@ -140,27 +174,29 @@ export default function AssinaturaFormModal({
         />
       </View>
 
-      <View style={sharedStyles.formGroup}>
-        <Text style={sharedStyles.label}>Tipo</Text>
-        <ChipSelector
-          opcoes={[
-            { valor: 'gasto' as const, rotulo: 'Cobrança' },
-            { valor: 'salario' as const, rotulo: 'Salário (entrada)' },
-          ]}
-          selecionado={modo}
-          onSelecionar={(valor): void => {
-            setModo(valor);
-            setContaId(null);
-            // A categoria padrao e de saida; entrada comeca sem categoria.
-            setCategoriaId(valor === 'salario' ? null : CATEGORIA_PADRAO);
-          }}
-        />
-        {ehSalario ? (
-          <Text style={sharedStyles.sectionHint}>
-            O valor entra no saldo do caixa todo mês, sem origem: é renda, não gasto.
-          </Text>
-        ) : null}
-      </View>
+      {editando ? null : (
+        <View style={sharedStyles.formGroup}>
+          <Text style={sharedStyles.label}>Tipo</Text>
+          <ChipSelector
+            opcoes={[
+              { valor: 'gasto' as const, rotulo: 'Cobrança' },
+              { valor: 'salario' as const, rotulo: 'Salário (entrada)' },
+            ]}
+            selecionado={modo}
+            onSelecionar={(valor): void => {
+              setModo(valor);
+              setContaId(null);
+              // A categoria padrao e de saida; entrada comeca sem categoria.
+              setCategoriaId(valor === 'salario' ? null : CATEGORIA_PADRAO);
+            }}
+          />
+          {ehSalario ? (
+            <Text style={sharedStyles.sectionHint}>
+              O valor entra no saldo do caixa todo mês, sem origem: é renda, não gasto.
+            </Text>
+          ) : null}
+        </View>
+      )}
 
       <View style={sharedStyles.formGroup}>
         <Text style={sharedStyles.label}>Categoria</Text>
@@ -191,31 +227,39 @@ export default function AssinaturaFormModal({
         )}
       </View>
 
-      <View style={sharedStyles.formGroup}>
-        <Text style={sharedStyles.label}>Frequência</Text>
-        <ChipSelector
-          opcoes={FREQUENCIAS.map((opcao) => ({
-            valor: opcao,
-            rotulo: ROTULO_FREQUENCIA[opcao],
-          }))}
-          selecionado={frequencia}
-          onSelecionar={setFrequencia}
-        />
-      </View>
-
-      <View style={sharedStyles.formGroup}>
-        <Text style={sharedStyles.label}>1ª cobrança *</Text>
-        <BrazilianDateInput
-          key={`inicio-${dataInputKey}`}
-          defaultValue={dataInicio}
-          onChangeValue={setDataInicio}
-          placeholder={dayjs().format('DD/MM/YYYY')}
-          style={sharedStyles.input}
-        />
-        <Text style={sharedStyles.sectionHint}>
-          O dia desta data vira o dia da cobrança em todos os meses seguintes.
+      {editando ? (
+        <Text style={[sharedStyles.sectionHint, sharedStyles.formGroup]}>
+          {`${ROTULO_FREQUENCIA[frequencia]}, desde ${formatarData(dataInicio)}. Para mudar o ritmo ou o dia, encerre e crie outra.`}
         </Text>
-      </View>
+      ) : (
+        <>
+          <View style={sharedStyles.formGroup}>
+            <Text style={sharedStyles.label}>Frequência</Text>
+            <ChipSelector
+              opcoes={FREQUENCIAS.map((opcao) => ({
+                valor: opcao,
+                rotulo: ROTULO_FREQUENCIA[opcao],
+              }))}
+              selecionado={frequencia}
+              onSelecionar={setFrequencia}
+            />
+          </View>
+
+          <View style={sharedStyles.formGroup}>
+            <Text style={sharedStyles.label}>1ª cobrança *</Text>
+            <BrazilianDateInput
+              key={`inicio-${dataInputKey}`}
+              defaultValue={dataInicio}
+              onChangeValue={setDataInicio}
+              placeholder={dayjs().format('DD/MM/YYYY')}
+              style={sharedStyles.input}
+            />
+            <Text style={sharedStyles.sectionHint}>
+              O dia desta data vira o dia da cobrança em todos os meses seguintes.
+            </Text>
+          </View>
+        </>
+      )}
 
       {ehSalario ? null : (
         <SeletorMultiplo

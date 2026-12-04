@@ -78,6 +78,8 @@ export type RascunhoLancamento = {
   empresaId?: string | null;
   categoriaId?: string | null;
   itens?: Omit<ItemLancamento, 'localId'>[];
+  /** Tags de evento ja marcadas (ex.: ao duplicar um lancamento da viagem). */
+  tagIds?: string[];
   /** Chave da NFC-e lida pelo QR Code; vai junto para o lancamento gravado. */
   chaveNfce?: string | null;
   /** O que nao fechou na leitura da nota, mostrado no topo do formulario para conferir. */

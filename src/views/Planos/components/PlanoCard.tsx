@@ -16,6 +16,8 @@ import type { PlanoNaTela } from '../types';
 
 type PlanoCardProps = {
   item: PlanoNaTela;
+  /** So assinatura em andamento: abre o painel de edicao (reajuste). */
+  onEditar: () => void;
   onEncerrar: () => void;
   onExcluir: () => void;
 };
@@ -23,6 +25,7 @@ type PlanoCardProps = {
 /** Cartao de uma assinatura ou de um parcelamento, com o progresso das parcelas. */
 export default function PlanoCard({
   item,
+  onEditar,
   onEncerrar,
   onExcluir,
 }: PlanoCardProps): React.ReactNode {
@@ -132,6 +135,16 @@ export default function PlanoCard({
       </View>
 
       <View style={styles.acoes}>
+        {ativo && assinatura && (
+          <Button
+            label="Editar"
+            icon="create-outline"
+            variant="secondary"
+            size="sm"
+            flex
+            onPress={onEditar}
+          />
+        )}
         {ativo && (
           <Button
             label="Encerrar"

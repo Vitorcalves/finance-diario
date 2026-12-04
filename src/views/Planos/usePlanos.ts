@@ -14,6 +14,8 @@ import {
   cancelarPlano,
   criarAssinatura,
   materializarPlanos,
+  reajustarAssinatura,
+  ReajustePlanoError,
 } from '../../models/materializacaoPlanos';
 import { deletePlanoById, listPlanos, type PlanoPagamento } from '../../models/planosPagamento';
 import { listCobrancasDePlanos, type Transacoes } from '../../models/transacoesModel';
@@ -21,6 +23,27 @@ import { custoMensalEquivalente, proximaOcorrencia } from '../../utils/parcelas'
 import type { DadosFormularioAssinatura, PlanoNaTela, ResumoPlanos } from './types';
 
 const hojeIso = (): string => dayjs().format('YYYY-MM-DD');
+
+/** Mensagem do primeiro campo invalido do formulario; `null` quando esta tudo certo. */
+const validarFormulario = (dados: DadosFormularioAssinatura): string | null => {
+  if (!dados.descricao.trim()) {
+    return 'Descrição da assinatura é obrigatória';
+  }
+
+  if (dados.valor <= 0) {
+    return 'Informe o valor da cobrança';
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.dataInicio)) {
+    return 'Informe uma data válida para a 1ª cobrança';
+  }
+
+  if (dados.contaDestinoId && !dados.contaId) {
+    return 'Escolha o caixa que recebe o salário';
+  }
+
+  return null;
+};
 
 export type UsePlanos = {
   loading: boolean;
@@ -34,6 +57,11 @@ export type UsePlanos = {
   resumo: ResumoPlanos;
   /** Cria a assinatura e ja materializa as cobrancas do mes; `true` quando salvou. */
   salvarAssinatura: (dados: DadosFormularioAssinatura) => Promise<boolean>;
+  /**
+   * Edita a assinatura em andamento (reajuste): vale so para as cobrancas que
+   * ainda nao venceram. `true` quando salvou.
+   */
+  editarAssinatura: (item: PlanoNaTela, dados: DadosFormularioAssinatura) => Promise<boolean>;
   /** Encerra hoje e apaga so as cobrancas futuras. */
   encerrar: (item: PlanoNaTela) => void;
   /** Apaga o plano e todas as cobrancas dele, inclusive as ja pagas. */
@@ -170,24 +198,10 @@ export function usePlanos(): UsePlanos {
   const salvarAssinatura = useCallback(
     async (dados: DadosFormularioAssinatura): Promise<boolean> => {
       const descricao = dados.descricao.trim();
+      const erro = validarFormulario(dados);
 
-      if (!descricao) {
-        Alert.alert('Erro', 'Descrição da assinatura é obrigatória');
-        return false;
-      }
-
-      if (dados.valor <= 0) {
-        Alert.alert('Erro', 'Informe o valor da cobrança');
-        return false;
-      }
-
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.dataInicio)) {
-        Alert.alert('Erro', 'Informe uma data válida para a 1ª cobrança');
-        return false;
-      }
-
-      if (dados.contaDestinoId && !dados.contaId) {
-        Alert.alert('Erro', 'Escolha o caixa que recebe o salário');
+      if (erro) {
+        Alert.alert('Erro', erro);
         return false;
       }
 
@@ -215,6 +229,49 @@ export function usePlanos(): UsePlanos {
       } catch (error: unknown) {
         console.error('Erro ao salvar a assinatura:', error);
         Alert.alert('Erro', 'Não foi possível salvar a assinatura');
+        return false;
+      } finally {
+        setSalvando(false);
+      }
+    },
+    [carregar, toast],
+  );
+
+  const editarAssinatura = useCallback(
+    async (item: PlanoNaTela, dados: DadosFormularioAssinatura): Promise<boolean> => {
+      const descricao = dados.descricao.trim();
+      const erro = validarFormulario(dados);
+
+      if (erro) {
+        Alert.alert('Erro', erro);
+        return false;
+      }
+
+      try {
+        setSalvando(true);
+
+        const ehEntrada = Boolean(item.plano.conta_destino_id);
+
+        await reajustarAssinatura(item.plano.id, {
+          descricao,
+          empresaId: ehEntrada ? null : dados.empresaId,
+          categoriaId: dados.categoriaId,
+          valorParcela: ehEntrada ? Math.abs(dados.valor) : -Math.abs(dados.valor),
+          contaId: ehEntrada ? null : dados.contaId,
+          contaDestinoId: ehEntrada ? dados.contaId : null,
+        });
+
+        await carregar();
+        toast.mostrar(`"${descricao}" atualizada nas próximas cobranças`);
+        return true;
+      } catch (error: unknown) {
+        if (error instanceof ReajustePlanoError) {
+          Alert.alert('Não deu para editar', error.message);
+        } else {
+          console.error('Erro ao editar a assinatura:', error);
+          Alert.alert('Erro', 'Não foi possível salvar a assinatura. Nada foi alterado.');
+        }
+
         return false;
       } finally {
         setSalvando(false);
@@ -292,6 +349,7 @@ export function usePlanos(): UsePlanos {
     encerrados,
     resumo,
     salvarAssinatura,
+    editarAssinatura,
     encerrar,
     excluir,
   };

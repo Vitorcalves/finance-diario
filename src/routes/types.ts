@@ -13,10 +13,12 @@ export type FiltrosIniciaisBusca = {
 
 /** Aba Inicio: a Home e as telas que saem dela. */
 export type HomeStackParamList = {
-  HomeMain: undefined;
+  /** `novoLancamento` (vindo dos atalhos, F6): abre o formulario; muda a cada pedido. */
+  HomeMain: { novoLancamento?: number } | undefined;
   BuscaLancamentos: FiltrosIniciaisBusca | undefined;
   ListaCompras: undefined;
-  NotasLancamento: undefined;
+  /** `ditar` (atalho "Nota por voz", F6): comeca a ouvir; muda a cada pedido. */
+  NotasLancamento: { ditar?: number } | undefined;
 };
 
 /** Cadastros, financeiro e sistema, acessados pela aba Menu. */
@@ -31,6 +33,8 @@ export type MenuStackParamList = {
   Faturas: { contaId: string } | undefined;
   Integracao: undefined;
   Tags: undefined;
+  /** Importar o extrato do banco (OFX ou CSV), tarefa F2. */
+  ImportarExtrato: undefined;
   /** A mesma busca da aba Inicio, aberta pela tela de Tags sem trocar de aba. */
   BuscaLancamentos: FiltrosIniciaisBusca | undefined;
 };

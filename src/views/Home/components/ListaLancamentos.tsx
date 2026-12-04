@@ -11,11 +11,18 @@ import CategoriaIcone from '../../../components/CategoriaIcone';
 import { OpcoesSheet, type OpcaoSheet, SwipeableRow, useToast } from '../../../components/ui';
 import type { CategoriaLancamento } from '../../../models/categoriasLancamento';
 import type { ItemTransacao } from '../../../models/itensTransacao';
+import { salvarModelo, ValidacaoModeloError } from '../../../models/modelosLancamento';
 import { NATUREZAS_DO_FLUXO } from '../../../models/naturezaTransacao';
 import type { Tag } from '../../../models/tags';
 import type { TransacaoExcluida, Transacoes } from '../../../models/transacoesModel';
 import { makeStyles, radius, spacing, useTheme } from '../../../theme';
 import type { GrupoDia } from '../../../utils/agruparPorDia';
+import {
+  modeloDoLancamento,
+  podeRepetir,
+  rascunhoParaDuplicar,
+} from '../../../utils/repetirLancamento';
+import type { RascunhoLancamento } from '../types';
 import CabecalhoDia from './CabecalhoDia';
 import NotaFiscalSheet from './NotaFiscalSheet';
 import TagsLancamentoSheet from './TagsLancamentoSheet';
@@ -23,6 +30,8 @@ import TransacaoItem from './TransacaoItem';
 
 /** Valor da opcao "Sem categoria" no painel de escolha. */
 const SEM_CATEGORIA = '__sem__';
+
+type OpcaoRepetir = 'duplicar' | 'modelo';
 
 type ListaLancamentosProps<T extends Transacoes> = {
   secoes: GrupoDia<T>[];
@@ -41,6 +50,11 @@ type ListaLancamentosProps<T extends Transacoes> = {
   definirTags: (transacaoId: string, tagIds: string[]) => Promise<void>;
   /** Cria uma tag pelo painel; recusa com `ValidacaoTagError`. */
   criarTag: (nome: string) => Promise<Tag>;
+  /**
+   * Abre o formulario com o rascunho do lancamento repetido (tarefa F3).
+   * Sem ela, a acao "Repetir" so oferece "Salvar como modelo".
+   */
+  onDuplicar?: (rascunho: RascunhoLancamento) => void;
   ListHeaderComponent?: ReactElement;
   ListEmptyComponent?: ReactElement;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -51,7 +65,8 @@ type ListaLancamentosProps<T extends Transacoes> = {
 /**
  * Lancamentos agrupados por dia. Arrastar a linha para o lado mostra
  * "Categoria" (trocar a categoria), "Tags" (marcar o evento, so em gasto e
- * receita) e "Excluir" (apaga e oferece "Desfazer"). O lancamento lido do QR
+ * receita), "Repetir" (duplicar com a data de hoje ou salvar como modelo, so
+ * em gasto e receita avulsos) e "Excluir" (apaga e oferece "Desfazer"). O lancamento lido do QR
  * Code tem o botao "Nota", que abre os detalhes da nota fiscal. Usada na Home e
  * na busca de lancamentos.
  */
@@ -68,6 +83,7 @@ export default function ListaLancamentos<T extends Transacoes>({
   tagsPorTransacao,
   definirTags,
   criarTag,
+  onDuplicar,
   ListHeaderComponent,
   ListEmptyComponent,
   contentContainerStyle,
@@ -88,6 +104,9 @@ export default function ListaLancamentos<T extends Transacoes>({
   /** Lancamento cuja nota fiscal esta aberta; continua preenchido durante a saida do painel. */
   const [comNota, setComNota] = useState<T | null>(null);
   const [painelNotaAberto, setPainelNotaAberto] = useState(false);
+  /** Lancamento a repetir; continua preenchido durante a saida do painel. */
+  const [aRepetir, setARepetir] = useState<T | null>(null);
+  const [painelRepetirAberto, setPainelRepetirAberto] = useState(false);
 
   const tagsPorId = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags]);
 
@@ -154,6 +173,66 @@ export default function ListaLancamentos<T extends Transacoes>({
       }
     })();
   };
+
+  const repetir = (opcao: OpcaoRepetir): void => {
+    if (!aRepetir) {
+      return;
+    }
+
+    if (opcao === 'duplicar') {
+      const rascunho = rascunhoParaDuplicar(
+        aRepetir,
+        itensPorTransacao.get(aRepetir.id) ?? [],
+        tagsPorTransacao.get(aRepetir.id) ?? [],
+      );
+
+      if (rascunho && onDuplicar) {
+        onDuplicar(rascunho);
+      }
+
+      return;
+    }
+
+    const dados = modeloDoLancamento(aRepetir);
+
+    if (!dados) {
+      return;
+    }
+
+    salvarModelo(dados)
+      .then(({ modelo, atualizado }) =>
+        toast.mostrar(
+          atualizado
+            ? `Modelo "${modelo.descricao}" atualizado`
+            : `"${modelo.descricao}" virou modelo: aparece no topo do novo lançamento`,
+        ),
+      )
+      .catch((error: unknown) => {
+        if (error instanceof ValidacaoModeloError) {
+          Alert.alert('Modelo', error.message);
+        } else {
+          console.error('Erro ao salvar modelo', error);
+          Alert.alert('Erro', 'Não foi possível salvar o modelo');
+        }
+      });
+  };
+
+  const opcoesRepetir: OpcaoSheet<OpcaoRepetir>[] = [
+    ...(onDuplicar
+      ? [
+          {
+            valor: 'duplicar' as const,
+            rotulo: 'Duplicar',
+            descricao: 'Abre o novo lançamento preenchido, com a data de hoje.',
+          },
+        ]
+      : []),
+    {
+      valor: 'modelo',
+      rotulo: 'Salvar como modelo',
+      descricao: 'Vira um atalho de um toque no topo do novo lançamento.',
+    },
+  ];
 
   const escolherCategoria = (valor: string): void => {
     if (!emEdicao) {
@@ -229,6 +308,19 @@ export default function ListaLancamentos<T extends Transacoes>({
                 },
               ]
             : []),
+          ...(podeRepetir(item)
+            ? [
+                {
+                  rotulo: 'Repetir',
+                  icone: 'copy-outline' as const,
+                  tipo: 'info' as const,
+                  onPress: (): void => {
+                    setARepetir(item);
+                    setPainelRepetirAberto(true);
+                  },
+                },
+              ]
+            : []),
           {
             rotulo: 'Excluir',
             icone: 'trash-outline',
@@ -288,6 +380,15 @@ export default function ListaLancamentos<T extends Transacoes>({
         selecionado={emEdicao ? (emEdicao.categoria_id ?? SEM_CATEGORIA) : null}
         onSelecionar={escolherCategoria}
         onFechar={(): void => setPainelAberto(false)}
+      />
+
+      <OpcoesSheet
+        visivel={painelRepetirAberto}
+        titulo={aRepetir ? `Repetir "${aRepetir.descricao}"` : 'Repetir'}
+        opcoes={opcoesRepetir}
+        selecionado={null}
+        onSelecionar={repetir}
+        onFechar={(): void => setPainelRepetirAberto(false)}
       />
 
       <TagsLancamentoSheet

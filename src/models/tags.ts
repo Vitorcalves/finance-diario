@@ -220,6 +220,22 @@ export const tagsDaTransacao = async (transacaoId: string): Promise<string[]> =>
   return linhas.map((linha) => linha.tag_id);
 };
 
+/** Ids das tags usadas nas cobrancas de um plano (sem repetir). */
+export const tagsDoPlano = async (planoId: string): Promise<string[]> => {
+  const db = await getConnection();
+  const linhas = await db.getAllAsync<{ tag_id: string }>(
+    `
+        SELECT DISTINCT tt.tag_id
+        FROM transacoes_tags tt
+                 JOIN transacoes t ON t.id = tt.transacao_id
+        WHERE t.plano_id = ?
+    `,
+    [planoId],
+  );
+
+  return linhas.map((linha) => linha.tag_id);
+};
+
 /**
  * Grava as ligacoes de um lancamento com as tags. Tag que nao existe mais
  * (apagada no meio do caminho) e pulada, e repetida entra uma vez so.

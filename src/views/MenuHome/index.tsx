@@ -124,6 +124,12 @@ export default function MenuNavigationView(): React.ReactNode {
               icone: 'bookmarks-outline',
               onPress: (): void => irPara('Tags'),
             },
+            {
+              label: 'Importar extrato',
+              descricao: 'OFX ou CSV do banco, conferido com o que já foi lançado',
+              icone: 'document-attach-outline',
+              onPress: (): void => irPara('ImportarExtrato'),
+            },
           ]}
         />
 

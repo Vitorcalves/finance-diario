@@ -7,9 +7,12 @@ import {
 import { type Conta, listContasPorTipo } from '../../models/contas';
 import { type Empresa, listCategoriasPorEmpresa, listEmpresas } from '../../models/empresas';
 import { listMarcas, type Marca } from '../../models/marcas';
+import { deleteModelo, listModelos, type ModeloLancamento } from '../../models/modelosLancamento';
 import { listProdutos, type Produto } from '../../models/produtos';
 import { listProdutoVariantes, type ProdutoVariantes } from '../../models/produtoVariantes';
 import { listTags, type Tag } from '../../models/tags';
+import { listLancamentosRecentes } from '../../models/transacoesModel';
+import { agruparDescricoes, type DescricaoUsada } from '../../utils/sugestoesDescricao';
 
 export type CatalogoLancamento = {
   /** Empresas, produtos e variantes ativos: o que da para escolher num lancamento novo. */
@@ -30,6 +33,12 @@ export type CatalogoLancamento = {
   categoriasDaEmpresa: Map<string, string[]>;
   /** Tags de evento, em ordem alfabetica. */
   tags: Tag[];
+  /** Descricoes ja lancadas, para o autocompletar da descricao (tarefa F4). */
+  descricoes: DescricaoUsada[];
+  /** Modelos de lancamento (tarefa F3), o mais usado primeiro. */
+  modelos: ModeloLancamento[];
+  /** Apaga o modelo e o tira da lista. */
+  removerModelo: (id: string) => Promise<void>;
   /** Poe na lista uma tag criada agora no formulario, sem recarregar tudo. */
   incluirTag: (tag: Tag) => void;
   /** Recarrega os cadastros - chamado ao abrir o formulario. */
@@ -47,6 +56,8 @@ export function useCatalogoLancamento(): CatalogoLancamento {
   const [categoriaPorEmpresa, setCategoriaPorEmpresa] = useState<Map<string, string>>(new Map());
   const [categoriasDaEmpresa, setCategoriasDaEmpresa] = useState<Map<string, string[]>>(new Map());
   const [tags, setTags] = useState<Tag[]>([]);
+  const [descricoes, setDescricoes] = useState<DescricaoUsada[]>([]);
+  const [modelos, setModelos] = useState<ModeloLancamento[]>([]);
 
   const carregar = useCallback((): void => {
     void (async (): Promise<void> => {
@@ -62,6 +73,8 @@ export function useCatalogoLancamento(): CatalogoLancamento {
           categoriaPorEmpresaDoBanco,
           categoriasDaEmpresaDoBanco,
           tagsDoBanco,
+          recentesDoBanco,
+          modelosDoBanco,
         ] = await Promise.all([
           listEmpresas(),
           listProdutos(),
@@ -74,6 +87,8 @@ export function useCatalogoLancamento(): CatalogoLancamento {
           ultimaCategoriaPorEmpresa(),
           listCategoriasPorEmpresa(),
           listTags(),
+          listLancamentosRecentes(),
+          listModelos(),
         ]);
 
         setEmpresas(empresasDoBanco);
@@ -85,6 +100,8 @@ export function useCatalogoLancamento(): CatalogoLancamento {
         setCategoriaPorEmpresa(categoriaPorEmpresaDoBanco);
         setCategoriasDaEmpresa(categoriasDaEmpresaDoBanco);
         setTags(tagsDoBanco);
+        setDescricoes(agruparDescricoes(recentesDoBanco));
+        setModelos(modelosDoBanco);
       } catch (error: unknown) {
         console.error('Erro ao carregar dados do lancamento', error);
       }
@@ -99,6 +116,11 @@ export function useCatalogoLancamento(): CatalogoLancamento {
     );
   }, []);
 
+  const removerModelo = useCallback(async (id: string): Promise<void> => {
+    await deleteModelo(id);
+    setModelos((atuais) => atuais.filter((modelo) => modelo.id !== id));
+  }, []);
+
   return {
     empresas,
     produtos,
@@ -109,6 +131,9 @@ export function useCatalogoLancamento(): CatalogoLancamento {
     categoriaPorEmpresa,
     categoriasDaEmpresa,
     tags,
+    descricoes,
+    modelos,
+    removerModelo,
     incluirTag,
     carregar,
   };

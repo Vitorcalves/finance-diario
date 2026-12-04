@@ -16,6 +16,7 @@ import {
   TextInput,
   useToast,
 } from '../../../components/ui';
+import { type ModeloLancamento, registrarUsoModelo } from '../../../models/modelosLancamento';
 import { salvarTag, ValidacaoTagError } from '../../../models/tags';
 import {
   fontSize,
@@ -30,12 +31,15 @@ import { faturaDaCompra } from '../../../utils/cartao';
 import { opcoesDeEmpresa, sugerirCategoriaDaEmpresa } from '../../../utils/empresasPorCategoria';
 import { formatarData, toCurrency } from '../../../utils/format';
 import { vibrarAviso } from '../../../utils/haptics';
+import { type DescricaoUsada, sugerirDescricoes } from '../../../utils/sugestoesDescricao';
 import { useCatalogoLancamento } from '../useCatalogoLancamento';
 import { useContaNoValor } from '../useContaNoValor';
 import type { ItemLancamento, NovoLancamento, RascunhoLancamento, TipoLancamento } from '../types';
 import LancamentoItemCard from './LancamentoItemCard';
 import LancamentoItemForm, { type DadosItemLancamento } from './LancamentoItemForm';
+import ModelosLancamento from './ModelosLancamento';
 import ParcelamentoSelector from './ParcelamentoSelector';
+import SugestoesDescricao from './SugestoesDescricao';
 import ValorComConta from './ValorComConta';
 
 const todayIso = (): string => dayjs().format('YYYY-MM-DD');
@@ -88,6 +92,10 @@ export default function NovoLancamentoForm({
   /** Depois que o usuario escolhe a categoria, a empresa nao a troca mais. */
   const [categoriaManual, setCategoriaManual] = useState(Boolean(rascunho?.categoriaId));
   const [descricao, setDescricao] = useState(rascunho?.descricao ?? '');
+  /** Descricao escolhida nas sugestoes: enquanto o texto for ela, a lista fica fechada. */
+  const [descricaoEscolhida, setDescricaoEscolhida] = useState<string | null>(
+    rascunho?.descricao ?? null,
+  );
   const [data, setData] = useState(rascunho?.data ?? todayIso());
   const [dataInputKey, setDataInputKey] = useState(0);
   /** Campo de valor com a conta rapida (+ − × ÷) da tarefa F5. */
@@ -108,7 +116,9 @@ export default function NovoLancamentoForm({
   /** So transferencia: conta que recebe o valor. */
   const [contaDestinoId, setContaDestinoId] = useState<string | null>(null);
   /** Tags de evento ("Viagem julho"); nao valem para transferencia. */
-  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [tagIds, setTagIds] = useState<string[]>(rascunho?.tagIds ?? []);
+  /** Modelo aplicado (F3): ganha um uso quando o lancamento e salvo. */
+  const [modeloId, setModeloId] = useState<string | null>(null);
   /** Chave da NFC-e quando o rascunho veio do QR Code do cupom; vai junto ao salvar. */
   const [chaveNfce, setChaveNfce] = useState<string | null>(rascunho?.chaveNfce ?? null);
   /** O que nao fechou na leitura da nota, para o usuario conferir. */
@@ -190,6 +200,107 @@ export default function NovoLancamentoForm({
     [catalogo.empresas, catalogo.categoriasDaEmpresa, categoriaId],
   );
   const nomeCategoria = catalogo.categorias.find((categoria) => categoria.id === categoriaId)?.nome;
+
+  /** Autocompletar (F4): so sem itens (a descricao vem deles) e fora da transferencia. */
+  const sugestoesDescricao = useMemo(
+    () =>
+      tipo === 'transferencia' || itens.length > 0 || descricao === descricaoEscolhida
+        ? []
+        : sugerirDescricoes(catalogo.descricoes, descricao, tipo),
+    [tipo, itens.length, descricao, descricaoEscolhida, catalogo.descricoes],
+  );
+
+  /**
+   * Usa a descricao ja lancada e preenche o que ainda esta vazio com o da
+   * ultima vez: categoria (se nao foi escolhida a mao), empresa e valor. O que
+   * o usuario ja preencheu fica como esta.
+   */
+  const escolherSugestao = (sugestao: DescricaoUsada): void => {
+    setDescricao(sugestao.descricao);
+    setDescricaoEscolhida(sugestao.descricao);
+
+    const categoriaValida = catalogo.categorias.some(
+      (categoria) => categoria.id === sugestao.categoriaId && categoria.tipo === tipo,
+    );
+
+    if (!categoriaManual && categoriaValida) {
+      setCategoriaId(sugestao.categoriaId);
+      setCategoriaManual(true);
+    }
+
+    if (
+      empresaId === null &&
+      catalogo.empresas.some((empresa) => empresa.id === sugestao.empresaId)
+    ) {
+      setEmpresaId(sugestao.empresaId);
+    }
+
+    if (contaValor.conta === null && contaValor.digitado === '' && sugestao.valor > 0) {
+      contaValor.setDigitado(sugestao.valor.toFixed(2));
+    }
+  };
+
+  /**
+   * Aplica o modelo (F3): tipo, descricao, valor, conta, categoria e empresa.
+   * Cadastro que nao existe mais (empresa excluida, conta inativada) fica de
+   * fora, e o campo continua como estava.
+   */
+  const aplicarModelo = (modelo: ModeloLancamento): void => {
+    setModeloId(modelo.id);
+    setTipo(modelo.tipo);
+    setDescricao(modelo.descricao);
+    setDescricaoEscolhida(modelo.descricao);
+    contaValor.limpar();
+
+    if (modelo.valor > 0) {
+      contaValor.setDigitado(modelo.valor.toFixed(2));
+    }
+
+    const categoriaValida = catalogo.categorias.some(
+      (categoria) => categoria.id === modelo.categoria_id && categoria.tipo === modelo.tipo,
+    );
+    setCategoriaId(categoriaValida ? modelo.categoria_id : null);
+    setCategoriaManual(categoriaValida);
+    setEmpresaId(
+      catalogo.empresas.some((empresa) => empresa.id === modelo.empresa_id)
+        ? modelo.empresa_id
+        : null,
+    );
+
+    if (catalogo.contas.some((conta) => conta.id === modelo.conta_id)) {
+      setContaId(modelo.conta_id);
+    }
+  };
+
+  const removerModelo = (modelo: ModeloLancamento): void => {
+    vibrarAviso();
+    Alert.alert(
+      'Remover modelo',
+      `Remover o modelo "${modelo.descricao}"? Os lançamentos feitos com ele continuam.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: (): void => {
+            catalogo
+              .removerModelo(modelo.id)
+              .then(() => {
+                if (modeloId === modelo.id) {
+                  setModeloId(null);
+                }
+
+                toast.mostrar(`Modelo "${modelo.descricao}" removido`);
+              })
+              .catch((error: unknown) => {
+                console.error('Erro ao remover modelo', error);
+                Alert.alert('Erro', 'Não foi possível remover o modelo');
+              });
+          },
+        },
+      ],
+    );
+  };
 
   const alternarTag = (id: string): void =>
     setTagIds((atuais) =>
@@ -302,6 +413,7 @@ export default function NovoLancamentoForm({
     setCategoriaId(null);
     setCategoriaManual(false);
     setDescricao('');
+    setDescricaoEscolhida(null);
     setData(todayIso());
     setDataInputKey((atual) => atual + 1);
     contaValor.limpar();
@@ -312,6 +424,7 @@ export default function NovoLancamentoForm({
     setContaId(catalogo.contas.find((conta) => conta.tipo === 'caixa')?.id ?? null);
     setContaDestinoId(null);
     setTagIds([]);
+    setModeloId(null);
     setChaveNfce(null);
     setAvisos([]);
     setItens([]);
@@ -424,6 +537,12 @@ export default function NovoLancamentoForm({
         chaveNfce: ehTransferencia ? null : chaveNfce,
       });
 
+      if (modeloId) {
+        registrarUsoModelo(modeloId).catch((error: unknown) =>
+          console.error('Erro ao contar o uso do modelo', error),
+        );
+      }
+
       const mensagem =
         mensagemSucesso ??
         (parcelandoAgora
@@ -474,6 +593,15 @@ export default function NovoLancamentoForm({
         </View>
       }
     >
+      {chaveNfce ? null : (
+        <ModelosLancamento
+          modelos={catalogo.modelos}
+          selecionadoId={modeloId}
+          onEscolher={aplicarModelo}
+          onRemover={removerModelo}
+        />
+      )}
+
       {chaveNfce && !ehTransferencia ? (
         <View style={[styles.nota, avisos.length > 0 && styles.notaComAviso]}>
           <View style={styles.notaTitulo}>
@@ -592,6 +720,16 @@ export default function NovoLancamentoForm({
         onChangeText={setDescricao}
         placeholder={itens[0]?.descricao ?? 'Ex.: Mercado'}
         style={[sharedStyles.input, sharedStyles.inputSpaced]}
+      />
+      <SugestoesDescricao
+        sugestoes={sugestoesDescricao}
+        nomeCategoria={(id): string | null =>
+          catalogo.categorias.find((categoria) => categoria.id === id)?.nome ?? null
+        }
+        nomeEmpresa={(id): string | null =>
+          catalogo.empresas.find((empresa) => empresa.id === id)?.nome ?? null
+        }
+        onEscolher={escolherSugestao}
       />
 
       <Text style={sharedStyles.label}>Data</Text>

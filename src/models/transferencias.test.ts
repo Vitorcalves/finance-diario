@@ -24,7 +24,7 @@ const contaBase = (parcial: Partial<Conta>): Conta => ({
   created_at: '2026-01-01T00:00:00.000Z',
 });
 
-const transferir = (contaId: string, contaDestinoId: string, valor: number): Promise<void> =>
+const transferir = (contaId: string, contaDestinoId: string, valor: number): Promise<string> =>
   registrarLancamento(
     {
       descricao: 'Transferência de teste',

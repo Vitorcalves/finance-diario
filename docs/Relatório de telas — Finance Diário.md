@@ -4,7 +4,7 @@ Nov 6, 2026 · @carlos
 
 ## Visão geral
 
-O Finance Diário tem **22 telas** ativas, distribuídas em 5 abas inferiores. É um app React Native 0.88 com Expo 58,
+O Finance Diário tem **23 telas** ativas, distribuídas em 5 abas inferiores. É um app React Native 0.88 com Expo 58,
 banco local SQLite (expo-sqlite) e navegação React Navigation 7 (bottom tabs + native stacks, todos sem header nativo).
 
 - **Início** (pilha Home): lançamentos do dia, busca de lançamentos, lista de compras e notas para lançar.
@@ -12,7 +12,7 @@ banco local SQLite (expo-sqlite) e navegação React Navigation 7 (bottom tabs +
 - **Produtos** (pilha Produtos): lista e formulário de produtos.
 - **Análises** (pilha Dashboard): hub de análises, análise de preços, histórico de preços, inflação pessoal e
   orçamento.
-- **Menu** (pilha Menu): cadastros, financeiro (planos, contas, faturas, tags de eventos) e integração.
+- **Menu** (pilha Menu): cadastros, financeiro (planos, contas, faturas, tags de eventos, importar extrato) e integração.
 
 A app inicia na aba Início. Antes de mostrar as rotas, `App.tsx` inicializa o banco, carrega o tema preferido
 (claro/escuro/sistema) e a fonte Inter; enquanto isso fica na frente a tela de abertura nativa (`expo-splash-screen`,
@@ -73,6 +73,7 @@ abre o documento detalhado da tela, em `docs/telas/`.
 | Menu     | Faturas              | [Faturas](telas/Faturas.md)                           | Faturas — nome do cartão | Faturas de um cartão e pagamento                                |
 | Menu     | Integracao           | [Integracao](telas/Integracao.md)                     | Integração               | Exportar (cifrado)/importar JSON, API e perguntas à IA          |
 | Menu     | Tags                 | [Tags](telas/Tags.md)                                 | Tags                     | Tags de eventos e quanto custou cada um                         |
+| Menu     | ImportarExtrato      | [ImportarExtrato](telas/ImportarExtrato.md)           | Importar extrato         | Extrato do banco (OFX/CSV) conferido com os lançamentos         |
 | —        | (sem rota)           | [More](telas/More.md)                                 | Mais funcionalidades     | Placeholder "Em construção", não está em nenhuma rota           |
 
 As telas também se cruzam entre abas: a Home abre o Orçamento pelo atalho; o gráfico de categorias da aba Mês abre a
@@ -98,10 +99,12 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
   abre o formulário só com o que o QR Code dá. Só notas de MG.
 - Lançamento lido do QR Code do cupom tem o botão "Nota", que abre os detalhes da nota fiscal (emitente, CNPJ,
   número e série, itens e a chave de acesso, que dá para compartilhar).
-- Lançamentos agrupados por dia; deslizar o item define a categoria, marca tags de evento (só em gasto e entrada) ou
-  exclui (com desfazer). As tags aparecem como etiquetas abaixo da descrição.
+- Lançamentos agrupados por dia; deslizar o item define a categoria, marca tags de evento (só em gasto e entrada),
+  repete (duplicar com a data de hoje ou salvar como modelo, só em gasto e entrada avulsos) ou exclui (com desfazer). As tags aparecem como etiquetas abaixo da descrição.
 - Botão flutuante (+) abre `NovoLancamentoForm`, com tags de evento (criadas na hora, se preciso), itens de produto e
-  compra parcelada. Com itens, o total soma cada linha arredondada ao centavo.
+  compra parcelada. Com itens, o total soma cada linha arredondada ao centavo. No topo, os modelos de um toque
+  (segurar remove); embaixo da descrição, as descrições já usadas, que preenchem categoria, empresa e o valor da
+  última vez. O campo de valor faz conta (+ − × ÷).
 - Busca no header e "Ver todos" levam à Busca; puxar para baixo atualiza.
 
 **Busca de lançamentos** — todos os lançamentos com filtros.
@@ -110,7 +113,7 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
   quando há alguma tag). O filtro de empresa traz também as excluídas, marcadas "(excluída)".
 - Resumo com quantidade, total de saídas e de entradas.
 - Pode abrir com filtros já aplicados (ex.: vinda do gráfico de categorias ou da tela de Tags); reutiliza
-  `ListaLancamentos` da Home.
+  `ListaLancamentos` da Home (o "Repetir" daqui só salva como modelo).
 
 **Lista de compras** — a tela mais completa (442 linhas no `index.tsx`).
 
@@ -205,6 +208,7 @@ ter um limite mensal, que a aba Mês acompanha.
 **Categorias de produto** e **Marcas** — cadastros simples: lista de cartões, botão + no header e modal de
 formulário.
 
+- O lápis edita o nome. Na categoria de produto (S19), renomear mantém os produtos ligados a ela.
 - Excluir uma marca a tira do cadastro e do seletor; as variantes que já a usam continuam com ela. Excluir uma
   categoria a tira dos produtos; os produtos continuam.
 - Nome repetido é recusado ("Já existe a marca "Camil"."), também ao criar a marca ou a categoria pelo formulário de
@@ -223,6 +227,8 @@ formulário.
 
 - Assinaturas são cadastradas aqui e já geram as cobranças do mês.
 - Parcelamentos nascem no lançamento da compra e aqui só aparecem para acompanhar.
+- Editar (só assinatura em andamento) muda valor, descrição, conta, categoria e empresa só nas cobranças que ainda
+  não venceram: o "Já pago" não recomeça.
 - Encerrar apaga só as cobranças futuras; excluir apaga todas.
 
 **Contas** — resumo (saldo, reservas, aberto nos cartões) e uma seção por tipo: caixas, reservas, cartões, inativas.
@@ -244,6 +250,14 @@ formulário.
 - Os dados ficam nas tabelas `tags` e `transacoes_tags` (desde a migration 001; a 018 impede a mesma tag duas vezes no
   mesmo lançamento) e entram no backup em JSON.
 
+**Importar extrato** — lê o OFX ou CSV do banco e confere cada linha com os lançamentos da conta (mesmo valor, até 3
+dias de diferença).
+
+- Cada linha sai como "Nova" (vira lançamento, com categoria sugerida pela descrição ou pela empresa), "Já lançada"
+  (é só ligada ao lançamento que existe) ou "Já importada"; o usuário troca a ação em chips, ou ignora a linha.
+- Importar grava tudo numa transação e guarda as linhas na tabela `extrato_linhas` (migration 024): importar o mesmo
+  arquivo de novo não duplica, e as ignoradas não voltam.
+
 **Integração** — quatro modos num seletor: Exportar (JSON cifrado para arquivo), Importar (validar e sobrescrever o
 banco), API (`POST /sync`) e IA (`POST /ia/consultar`, com modo de raciocínio).
 
@@ -256,6 +270,11 @@ banco), API (`POST /sync`) e IA (`POST /ia/consultar`, com modo de raciocínio).
   banco com a cópia escolhida.
 
 ## Observações
+
+**Atalhos do ícone e widget (F6).** Segurar o ícone do app mostra "Novo lançamento" (abre o formulário da Home),
+"Nota por voz" (abre as Notas já ouvindo) e "Lista de compras". No Android há o widget "Saldo e gasto do mês", com o
+saldo atual, o gasto do mês (os mesmos números da Home) e um "+" que abre o formulário. Os dois pedem o build nativo
+com `expo-quick-actions` e `react-native-android-widget`; detalhes em [Base comum](telas/README.md).
 
 As pendências encontradas neste relatório estão em [Tarefas](<Tarefas — Finance Diário.md>). Cada documento de
 `docs/telas/` termina com uma seção Observações, com os pontos de atenção achados no código daquela tela.

@@ -43,6 +43,21 @@ export const insertCategoria = async (categoria: SemExclusao<Categoria>): Promis
 };
 
 /**
+ * Renomeia a categoria de produto (tarefa S19). O id nao muda, entao os
+ * produtos continuam ligados a ela. Recusa, com `NomeRepetidoError`, o nome de
+ * outra categoria ativa; editar sem trocar o nome sempre passa.
+ */
+export const updateCategoria = async (categoria: Pick<Categoria, 'id' | 'nome'>): Promise<void> => {
+  exigirNomeLivre(await listCategorias(), categoria.nome, 'categoria', categoria.id);
+
+  const db = await getConnection();
+  await db.runAsync('UPDATE categorias SET nome = ? WHERE id = ? AND deleted_at IS NULL', [
+    categoria.nome,
+    categoria.id,
+  ]);
+};
+
+/**
  * Exclui a categoria sem apagar a linha. Os vinculos com os produtos ficam no
  * banco, mas `categoriasProduto` deixa de lista-los: a categoria some dos
  * produtos sem que nada seja apagado.

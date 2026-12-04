@@ -6,6 +6,7 @@ import { makeStyles, spacing, useTheme } from '../../theme';
 import AssinaturaFormModal from './components/AssinaturaFormModal';
 import PlanoCard from './components/PlanoCard';
 import ResumoPlanos from './components/ResumoPlanos';
+import type { PlanoNaTela } from './types';
 import { usePlanos } from './usePlanos';
 
 /**
@@ -27,18 +28,29 @@ export default function PlanosView(): React.ReactNode {
     encerrados,
     resumo,
     salvarAssinatura,
+    editarAssinatura,
     encerrar,
     excluir,
   } = usePlanos();
 
   const [showForm, setShowForm] = useState(false);
+  /** Assinatura aberta para edicao; `null` = painel de assinatura nova. */
+  const [editando, setEditando] = useState<PlanoNaTela | null>(null);
+  /** Trocada a cada abertura para o painel nascer com os dados certos. */
+  const [formKey, setFormKey] = useState(0);
+
+  const abrirForm = (item: PlanoNaTela | null): void => {
+    setEditando(item);
+    setFormKey((atual) => atual + 1);
+    setShowForm(true);
+  };
 
   return (
     <SafeAreaView style={sharedStyles.screen}>
       <ScreenHeader
         title="Assinaturas e parcelas"
         subtitle="Gastos que se repetem sozinhos todo mês"
-        onAdd={(): void => setShowForm(true)}
+        onAdd={(): void => abrirForm(null)}
       />
 
       {loading ? (
@@ -49,7 +61,7 @@ export default function PlanosView(): React.ReactNode {
           message="Nenhuma assinatura ou parcelamento"
           hint="Cadastre uma assinatura aqui, ou marque 'compra parcelada' ao lançar um gasto."
           actionLabel="Nova assinatura"
-          onAction={(): void => setShowForm(true)}
+          onAction={(): void => abrirForm(null)}
         />
       ) : (
         <ScrollView
@@ -65,6 +77,7 @@ export default function PlanosView(): React.ReactNode {
                 <PlanoCard
                   key={item.plano.id}
                   item={item}
+                  onEditar={(): void => abrirForm(item)}
                   onEncerrar={(): void => encerrar(item)}
                   onExcluir={(): void => excluir(item)}
                 />
@@ -79,6 +92,7 @@ export default function PlanosView(): React.ReactNode {
                 <PlanoCard
                   key={item.plano.id}
                   item={item}
+                  onEditar={(): void => abrirForm(item)}
                   onEncerrar={(): void => encerrar(item)}
                   onExcluir={(): void => excluir(item)}
                 />
@@ -89,13 +103,18 @@ export default function PlanosView(): React.ReactNode {
       )}
 
       <AssinaturaFormModal
+        key={`assinatura-${formKey}`}
         visivel={showForm}
         empresas={empresas}
         categorias={categorias}
         contas={contas}
         salvando={salvando}
+        planoInicial={editando?.plano ?? null}
+        proximaCobranca={editando?.proximaCobranca ?? null}
         onFechar={(): void => setShowForm(false)}
-        onSalvar={salvarAssinatura}
+        onSalvar={(dados): Promise<boolean> =>
+          editando ? editarAssinatura(editando, dados) : salvarAssinatura(dados)
+        }
       />
     </SafeAreaView>
   );

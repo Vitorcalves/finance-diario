@@ -21,6 +21,8 @@ import { migration019 } from './019_empresas_categorias';
 import { migration020 } from './020_exclusao_logica';
 import { migration021 } from './021_nota_fiscal';
 import { migration022 } from './022_limite_categoria';
+import { migration023 } from './023_modelos_lancamento';
+import { migration024 } from './024_extrato_importado';
 
 export const migrations: Migration[] = [
   migration001,
@@ -45,4 +47,6 @@ export const migrations: Migration[] = [
   migration020,
   migration021,
   migration022,
+  migration023,
+  migration024,
 ];

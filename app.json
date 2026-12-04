@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/logo-financas-diaria.png",
     "userInterfaceStyle": "automatic",
+    "scheme": "financediario",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.financediario",
@@ -61,6 +62,25 @@
           "dark": {
             "backgroundColor": "#0b1210"
           }
+        }
+      ],
+      "expo-quick-actions",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "ResumoMes",
+              "label": "Saldo e gasto do mês",
+              "description": "Saldo atual, gasto do mês e um + para lançar",
+              "minWidth": "250dp",
+              "minHeight": "60dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],

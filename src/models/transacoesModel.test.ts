@@ -13,6 +13,7 @@ import {
   excluirTransacao,
   insertTransacao,
   listCobrancasDePlanos,
+  listLancamentosRecentes,
   listTransacoes,
   restaurarTransacao,
 } from './transacoesModel';
@@ -62,6 +63,52 @@ describe('listCobrancasDePlanos', () => {
     assert.equal(cobrancas.length, 1);
     assert.equal(cobrancas[0].data, '2010-01-10');
     assert.equal(cobrancas[0].parcela_numero, 1);
+  });
+});
+
+describe('listLancamentosRecentes', () => {
+  test('traz gastos e entradas avulsos, do mais novo ao mais antigo, sem planos nem transferencias', async () => {
+    await lancar('Uber', -20, '2026-11-01');
+    await lancar('Salario extra', 300, '2026-11-05');
+    await insertTransacao({
+      id: 'transf',
+      descricao: 'Aporte',
+      valor: -100,
+      data: '2026-11-06',
+      natureza: 'transferencia',
+      created_at: AGORA,
+    });
+    await criarAssinatura(
+      {
+        descricao: 'Streaming',
+        empresaId: null,
+        valorParcela: -39.9,
+        dataInicio: '2026-11-02',
+        frequencia: 'mensal',
+        intervalo: 1,
+      },
+      '2026-11-30',
+    );
+
+    const recentes = await listLancamentosRecentes();
+
+    assert.deepEqual(
+      recentes.map((lancamento) => [lancamento.descricao, lancamento.valor]),
+      [
+        ['Salario extra', 300],
+        ['Uber', -20],
+      ],
+    );
+  });
+
+  test('respeita o limite', async () => {
+    await lancar('a', -1, '2026-11-01');
+    await lancar('b', -1, '2026-11-02');
+
+    assert.deepEqual(
+      (await listLancamentosRecentes(1)).map((lancamento) => lancamento.descricao),
+      ['b'],
+    );
   });
 });
 

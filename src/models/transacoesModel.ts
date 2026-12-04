@@ -105,6 +105,33 @@ export type OpcoesListaTransacoes = {
 const COLUNAS =
   'id, descricao, valor, data, empresa_id, natureza, contabilizado_saldo, plano_id, parcela_numero, local, categoria_id, conta_id, conta_destino_id, fatura_id, chave_nfce, created_at';
 
+/** Lancamento avulso recente, como `sugestoesDescricao` precisa dele. */
+export type LancamentoRecente = Pick<
+  Transacoes,
+  'descricao' | 'valor' | 'data' | 'categoria_id' | 'empresa_id' | 'created_at'
+>;
+
+/**
+ * Gastos e entradas avulsos (sem plano: parcela e assinatura tem o "(3/10)" na
+ * descricao), do mais novo para o mais antigo. Base do autocompletar da
+ * descricao no formulario de lancamento (tarefa F4).
+ */
+export const listLancamentosRecentes = async (limite = 3000): Promise<LancamentoRecente[]> => {
+  const db = await getConnection();
+
+  return await db.getAllAsync<LancamentoRecente>(
+    `
+        SELECT descricao, valor, data, categoria_id, empresa_id, created_at
+        FROM transacoes
+        WHERE plano_id IS NULL
+          AND natureza IN (${naturezasSql(NATUREZAS_DO_FLUXO)})
+        ORDER BY data DESC, created_at DESC
+        LIMIT ?
+    `,
+    [limite],
+  );
+};
+
 export const listTransacoes = async (
   start: string | null = null,
   end: string | null = null,

@@ -1,7 +1,16 @@
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGORA, prepararBanco } from '../../tests/setup/banco';
-import { deleteCategoriaById, insertCategoria, listCategorias } from './categorias';
+import {
+  deleteCategoriaById,
+  insertCategoria,
+  listCategorias,
+  updateCategoria,
+} from './categorias';
+import {
+  insertCategoria as insertCategoriaVinculo,
+  listCategorias as listVinculos,
+} from './categoriasProduto';
 import { getConnection } from './database';
 import {
   deleteEmpresaById,
@@ -124,6 +133,57 @@ describe('categorias de produto', () => {
       (await listCategorias()).map((categoria) => categoria.id),
       ['nova'],
     );
+  });
+});
+
+describe('editar categoria de produto', () => {
+  test('renomeia e mantem os produtos ligados a ela', async () => {
+    await criarCategoria('graos', 'Graos');
+    const db = await getConnection();
+    await db.runAsync(
+      "INSERT INTO produtos (id, nome, preco, created_at) VALUES ('arroz', 'Arroz', 20, ?)",
+      [AGORA],
+    );
+    await insertCategoriaVinculo({
+      id: 'v1',
+      categoria_id: 'graos',
+      produto_id: 'arroz',
+      created_at: AGORA,
+    });
+
+    await updateCategoria({ id: 'graos', nome: 'Grãos e cereais' });
+
+    assert.deepEqual(
+      (await listCategorias()).map((categoria) => [categoria.id, categoria.nome]),
+      [['graos', 'Grãos e cereais']],
+    );
+    assert.deepEqual(
+      (await listVinculos()).map((vinculo) => vinculo.produto_id),
+      ['arroz'],
+    );
+  });
+
+  test('aceita o proprio nome e recusa o de outra categoria ativa', async () => {
+    await criarCategoria('graos', 'Graos');
+    await criarCategoria('limpeza', 'Limpeza');
+
+    await updateCategoria({ id: 'graos', nome: 'graos' });
+    await assert.rejects(updateCategoria({ id: 'graos', nome: ' LIMPEZA ' }), NomeRepetidoError);
+
+    assert.deepEqual((await listCategorias()).map((categoria) => categoria.nome).sort(), [
+      'Limpeza',
+      'graos',
+    ]);
+  });
+
+  test('pode usar o nome de uma categoria excluida', async () => {
+    await criarCategoria('graos', 'Graos');
+    await criarCategoria('velha', 'Cereais');
+    await deleteCategoriaById('velha');
+
+    await updateCategoria({ id: 'graos', nome: 'Cereais' });
+
+    assert.equal((await listCategorias())[0].nome, 'Cereais');
   });
 });
 

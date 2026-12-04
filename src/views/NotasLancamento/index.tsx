@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useNavigation } from '@react-navigation/native';
-import { useCallback, useMemo, useState } from 'react';
+import { type RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,6 +15,7 @@ import {
   useToast,
 } from '../../components/ui';
 import { type NotaLancamento, ValidacaoNotaError } from '../../models/notasLancamento';
+import type { HomeStackParamList } from '../../routes/types';
 import { fontSize, iconSize, makeStyles, radius, spacing, useTheme } from '../../theme';
 import { vibrarAviso } from '../../utils/haptics';
 import { interpretarNota } from '../../utils/interpretarNota';
@@ -56,6 +57,19 @@ export default function NotasLancamentoView(): React.ReactNode {
   );
 
   const ditado = useDitado(acrescentarDitado, avisarDitado);
+
+  // Atalho "Nota por voz" do icone (F6): cada pedido comeca a ouvir uma vez.
+  const pedidoDitado = useRoute<RouteProp<HomeStackParamList, 'NotasLancamento'>>().params?.ditar;
+  const ditadoAtendido = useRef<number | undefined>(undefined);
+  const { disponivel: ditadoDisponivel, iniciar: iniciarDitado } = ditado;
+  useEffect(() => {
+    if (pedidoDitado !== undefined && pedidoDitado !== ditadoAtendido.current) {
+      ditadoAtendido.current = pedidoDitado;
+      if (ditadoDisponivel) {
+        iniciarDitado();
+      }
+    }
+  }, [pedidoDitado, ditadoDisponivel, iniciarDitado]);
 
   const rascunhos = useMemo(
     () => new Map(notas.map((nota) => [nota.id, interpretarNota(nota.texto, catalogo)])),

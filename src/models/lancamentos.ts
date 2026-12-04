@@ -77,8 +77,11 @@ const toDataHistorico = (data: string): string => dayjs(data).format('YYYY-MM-DD
  * Compra no cartao: a transacao da compra fica fora do caixa
  * (`contabilizado_saldo = 0`) presa a fatura do ciclo; o caixa so e afetado
  * quando a fatura e paga.
+ *
+ * Devolve o id da transacao gravada (na compra parcelada, a do registro da
+ * compra): a importacao do extrato liga a linha a ela.
  */
-export const registrarLancamento = async (dados: DadosLancamento, local: number): Promise<void> =>
+export const registrarLancamento = async (dados: DadosLancamento, local: number): Promise<string> =>
   emTransacao(async () => {
     const agora = new Date().toISOString();
     const parcelamento = dados.parcelamento;
@@ -87,6 +90,8 @@ export const registrarLancamento = async (dados: DadosLancamento, local: number)
 
     // Transferencia entre contas: uma linha so, sem itens nem fatura.
     if (dados.contaDestinoId) {
+      const transferenciaId = uuid4();
+
       if (!(Math.abs(dados.valor) > 0)) {
         throw new Error('Transferência precisa de um valor maior que zero.');
       }
@@ -102,7 +107,7 @@ export const registrarLancamento = async (dados: DadosLancamento, local: number)
       }
 
       await insertTransacao({
-        id: uuid4(),
+        id: transferenciaId,
         descricao: dados.descricao,
         valor: -Math.abs(dados.valor),
         data: dados.data,
@@ -115,7 +120,7 @@ export const registrarLancamento = async (dados: DadosLancamento, local: number)
         created_at: agora,
       });
 
-      return;
+      return transferenciaId;
     }
 
     // Fatura do ciclo da compra no cartao; nasce aqui mesmo, se preciso.
@@ -215,6 +220,8 @@ export const registrarLancamento = async (dados: DadosLancamento, local: number)
         );
       }
     }
+
+    return transacaoDosItens;
   });
 
 /** Rendimento de uma reserva (juros, dividendos do mes), como o usuario digitou. */

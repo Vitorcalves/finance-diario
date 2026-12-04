@@ -24,8 +24,10 @@ import NotasLancamentoView from '../views/NotasLancamento';
 import OrcamentoView from '../views/Orcamento';
 import PlanosView from '../views/Planos';
 import TagsView from '../views/Tags';
+import ImportarExtratoView from '../views/ImportarExtrato';
 import ProdutoFormView from '../views/ProdutoForm';
 import ProdutosListView from '../views/ProdutosList';
+import { navegacaoPronta, navigationRef, useAtalhosDoApp } from './atalhosDoApp';
 import TabIcon from './TabIcon';
 import type {
   DashboardStackParamList,
@@ -67,6 +69,7 @@ function MenuStack(): React.ReactNode {
       <MenuStackNav.Screen name="Faturas" component={FaturasView} />
       <MenuStackNav.Screen name="Integracao" component={IntegracaoView} />
       <MenuStackNav.Screen name="Tags" component={TagsView} />
+      <MenuStackNav.Screen name="ImportarExtrato" component={ImportarExtratoView} />
       {/* A tela de Tags abre a busca aqui mesmo, sem trocar de aba. */}
       <MenuStackNav.Screen name="BuscaLancamentos" component={BuscaLancamentosView} />
     </MenuStackNav.Navigator>
@@ -99,6 +102,7 @@ function DashboardStack(): React.ReactNode {
 export default function AppRoutes(): React.ReactNode {
   const { colors, escuro, fontesCarregadas } = useTheme();
   const insets = useSafeAreaInsets();
+  useAtalhosDoApp();
 
   /** Fundo das transicoes e cores padrao da navegacao seguem o tema do app. */
   const temaNavegacao = useMemo((): Theme => {
@@ -127,7 +131,7 @@ export default function AppRoutes(): React.ReactNode {
   }, [colors, escuro, fontesCarregadas]);
 
   return (
-    <NavigationContainer theme={temaNavegacao}>
+    <NavigationContainer ref={navigationRef} onReady={navegacaoPronta} theme={temaNavegacao}>
       <Tab.Navigator
         initialRouteName="Home"
         screenOptions={({ route }) => ({

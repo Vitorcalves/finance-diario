@@ -32,6 +32,7 @@ import { Locais } from '../../utils/local';
 import { agruparPorDia, type GrupoDia } from '../../utils/agruparPorDia';
 import { agruparItensPorTransacao } from '../../utils/itensPorTransacao';
 import { projetarMes } from '../../utils/projecaoMes';
+import { atualizarWidget } from '../../widget/atualizarWidget';
 import type { NovoLancamento } from './types';
 
 dayjs.locale('pt-br');
@@ -196,6 +197,12 @@ export function useHome(): UseHome {
       projecaoMes: projecao.projecao,
       reservas: reservasAtivas,
       totalReservas: totais.totalReservas,
+    });
+    // O widget da tela inicial (F6) mostra os mesmos numeros da Home.
+    void atualizarWidget({
+      saldo: totais.caixaDisponivel,
+      gastoMes: projecao.gastoRealizado,
+      hoje,
     });
   }, []);
 

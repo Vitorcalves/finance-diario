@@ -31,6 +31,7 @@ Cada arquivo tem o nome da pasta da tela em `src/views/`.
 | Menu     | [Contas](Contas.md)                               | `Contas`               |
 | Menu     | [Faturas](Faturas.md)                             | `Faturas`              |
 | Menu     | [Tags](Tags.md)                                   | `Tags`                 |
+| Menu     | [Importar extrato](ImportarExtrato.md)            | `ImportarExtrato`      |
 | Menu     | [Integração](Integracao.md)                       | `Integracao`           |
 | —        | [Mais funcionalidades (sem rota)](More.md)        | —                      |
 
@@ -100,6 +101,22 @@ fundo do tema: `#f2f5f3` no claro e `#0b1210` no escuro.
   `ProdutoForm: { produtoId }`, `AnalisePrecos: { produtoId }`).
 - O ícone de cada aba (`TabIcon.tsx`) fica cheio na aba ativa e vazado nas outras.
 
+### Atalhos do ícone e widget (tarefa F6)
+
+- **Atalhos do ícone** (`expo-quick-actions`): segurar o ícone mostra "Novo lançamento", "Nota por voz" e "Lista de
+  compras" (`ATALHOS_DO_ICONE` em `src/utils/atalhosApp.ts`), publicados pelo `useAtalhosDoApp`
+  (`src/routes/atalhosDoApp.ts`) ao abrir o app.
+- **Widget** (`react-native-android-widget`, Android): `ResumoMes`, com o saldo atual, o gasto do mês e um "+".
+  Desenho em `src/widget/ResumoWidget.tsx` (componentes da biblioteca, não do React Native); a tarefa do Android fica
+  em `src/widget/widgetTaskHandler.tsx`, registrada no `index.ts`, e recalcula o resumo (`calcularResumoWidget`,
+  `src/models/resumoWidget.ts`) ao pôr o widget e a cada 30 minutos. A Home o redesenha a cada carga.
+- O "+" do widget abre o link `financediario://atalho/novo-lancamento` (`scheme` no `app.json`). Os dois caminhos
+  passam por `irParaAtalho`, que navega pelo `navigationRef` do `NavigationContainer` (e espera o `onReady` quando o
+  atalho abriu o app). O `NavigationContainer` não tem `linking`: só os links `atalho/...` são tratados.
+- Os dois pacotes têm código nativo: valem depois do prebuild e do build. Num build anterior, o `expo-quick-actions`
+  não faz nada e o widget é carregado só dentro de `try` (`atualizarWidget`, `index.ts`), porque o
+  `react-native-android-widget` procura o módulo nativo já no import.
+
 ### Padrão de cada tela
 
 - `src/views/<Tela>/index.tsx` monta os blocos visuais; `use<Tela>.ts` concentra o acesso ao banco, o estado e os
@@ -144,6 +161,8 @@ validada uma vez na abertura (`getConnection`).
 | 020 | `deleted_at` em `produtos`, `produto_variantes`, `marcas`, `categorias` e `empresas` (exclusão lógica) |
 | 021 | `transacoes.chave_nfce` (com índice) e `nfce_itens_variantes` (de-para dos itens da nota fiscal por empresa) |
 | 022 | `categorias_lancamento.limite_mensal` (limite de gasto por mês da categoria)                     |
+| 023 | `modelos_lancamento` (modelos de lançamento de um toque, tarefa F3)                               |
+| 024 | `extrato_linhas` (linhas importadas do extrato do banco: lançadas, ligadas ou ignoradas, tarefa F2) |
 
 Migration publicada não muda: correções entram numa migration nova. O "Recriar banco" desfaz todas (cada `down`) e
 aplica de novo.
@@ -312,6 +331,10 @@ vermelho, cinza) é validada para daltonismo nos dois modos.
 | `paginaNfceMg.ts`        | Leitor da página da NFC-e da SEFAZ-MG (nota, verificação, não encontrada, outra nota), sem biblioteca de DOM |
 | `rascunhoDaNotaFiscal.ts` | Da nota para o rascunho do formulário: empresa pelo CNPJ, lojas parecidas com a nota, CNPJ da loja escolhida, rateio do desconto, de-para dos itens |
 | `haptics.ts`, `local.ts` | Vibrações e catálogo de locais                                                  |
+| `sugestoesDescricao.ts`  | Descrições já usadas sugeridas ao digitar (F4)                                  |
+| `repetirLancamento.ts`   | Duplicar o lançamento e salvá-lo como modelo (F3)                               |
+| `extratoBancario.ts`, `conferenciaExtrato.ts` | Leitura do OFX/CSV do banco e conferência com os lançamentos da conta (F2) |
+| `atalhosApp.ts`          | Atalhos do ícone e links `financediario://atalho/...` do widget (F6)            |
 
 ## Testes
 

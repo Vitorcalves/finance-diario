@@ -13,7 +13,8 @@ e "Lançar" abre o formulário de lançamento já preenchido. Ao salvar o lança
 
 ## Navegação
 
-- **Entrada:** atalho **Notas** da Home.
+- **Entrada:** atalho **Notas** da Home, ou o atalho **Nota por voz** do ícone do app (F6), que abre a tela com
+  `{ ditar: <número do pedido> }` e já começa a ouvir (se o reconhecimento de voz estiver no build).
 - **Saída:** voltar do header. O lançamento é feito no `NovoLancamentoForm` da Home, aberto como painel.
 
 ## Funcionalidades

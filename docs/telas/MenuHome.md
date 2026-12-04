@@ -24,6 +24,7 @@ guarda as preferências do app (tema e local padrão de compra) e tem a zona de 
 | Financeiro   | Assinaturas e parcelas     | "Gastos que se repetem todo mês"                           | [`Planos`](Planos.md) |
 | Financeiro   | Contas e cartões           | "Caixas, reservas de investimento e cartões de crédito"    | [`Contas`](Contas.md) |
 | Financeiro   | Tags de eventos            | "Viagem, Reforma... quanto custou cada evento"             | [`Tags`](Tags.md) |
+| Financeiro   | Importar extrato           | "OFX ou CSV do banco, conferido com o que já foi lançado"  | [`ImportarExtrato`](ImportarExtrato.md) |
 | Sistema      | Integração                 | "Backup em JSON, API e perguntas à IA"                     | [`Integracao`](Integracao.md) |
 | Zona de perigo | Recriar banco de dados   | "Guarda um backup e apaga todos os dados do app"           | (ação, sem tela) |
 
@@ -70,7 +71,7 @@ MenuNavigationView
 ├── ScreenHeader
 └── ScrollView
     ├── MenuGrupo "Cadastros" → MenuItem × 4
-    ├── MenuGrupo "Financeiro" → MenuItem × 3
+    ├── MenuGrupo "Financeiro" → MenuItem × 4
     ├── PreferenciasCard (SegmentedControl + ChipSelector)
     ├── MenuGrupo "Sistema" → MenuItem
     └── MenuGrupo "Zona de perigo" → MenuItem (perigo)

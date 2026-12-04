@@ -15,15 +15,17 @@ import {
 
 type CategoriaCardProps = {
   categoria: Categoria;
+  onEditar: () => void;
   onDeletar: () => void;
 };
 
 /** Cartao de uma categoria cadastrada. */
 export default function CategoriaCard({
   categoria,
+  onEditar,
   onDeletar,
 }: CategoriaCardProps): React.ReactNode {
-  const { colors } = useTheme();
+  const { colors, sharedStyles } = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.card}>
@@ -36,7 +38,10 @@ export default function CategoriaCard({
         </Text>
       </View>
 
-      <IconButton icon="trash" variant="danger" onPress={onDeletar} />
+      <View style={sharedStyles.iconButtonRow}>
+        <IconButton icon="pencil" variant="primary" onPress={onEditar} />
+        <IconButton icon="trash" variant="danger" onPress={onDeletar} />
+      </View>
     </View>
   );
 }

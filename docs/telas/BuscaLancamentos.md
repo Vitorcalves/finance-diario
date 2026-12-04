@@ -51,8 +51,8 @@ foram achados e quanto somam as saídas e as entradas. A lista e as ações de d
 - Resumo no topo da lista (quando há resultado): "N lançamentos", "−R$ saídas" e "+R$ entradas". Todo lançamento
   conta na quantidade, mas só gasto e entrada entram nas somas: transferência e pagamento de fatura apenas mudam o
   dinheiro de lugar, e somar o pagamento junto com as compras do cartão contaria o mesmo gasto duas vezes.
-- Lista por dia com o componente `ListaLancamentos` da Home: deslizar para Categoria, Tags (só gasto e entrada) e
-  Excluir com "Desfazer", e o botão "Nota" no lançamento lido do QR Code, que abre os detalhes da nota fiscal.
+- Lista por dia com o componente `ListaLancamentos` da Home: deslizar para Categoria, Tags (só gasto e entrada),
+  Repetir (só "Salvar como modelo": a Busca não tem o formulário para duplicar) e Excluir com "Desfazer", e o botão "Nota" no lançamento lido do QR Code, que abre os detalhes da nota fiscal.
   Detalhes na [Home](Home.md), seção "Lista de lançamentos".
 - Sem resultado: "Nenhum lançamento encontrado", com a dica "Tente outro termo ou limpe os filtros." (há filtro) ou
   "Os lançamentos registrados aparecem aqui.".

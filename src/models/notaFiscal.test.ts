@@ -58,7 +58,7 @@ const cadastrar = async (): Promise<void> => {
 /** Lancamento como o formulario manda, vindo da nota real. */
 const lancarNota = async (
   extra: Partial<Parameters<typeof registrarLancamento>[0]> = {},
-): Promise<void> =>
+): Promise<string> =>
   registrarLancamento(
     {
       descricao: 'Funarbe',

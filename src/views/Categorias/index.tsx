@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, LoadingState, ScreenHeader } from '../../components/ui';
+import type { Categoria } from '../../models/categorias';
 import { makeStyles, spacing, useTheme } from '../../theme';
 import CategoriaCard from './components/CategoriaCard';
 import CategoriaFormModal from './components/CategoriaFormModal';
@@ -15,8 +16,10 @@ export default function CategoriasView(): React.ReactNode {
   const [showForm, setShowForm] = useState(false);
   /** Nova chave a cada abertura: o formulario nasce limpo. */
   const [formKey, setFormKey] = useState(0);
+  const [categoriaEditando, setCategoriaEditando] = useState<Categoria | null>(null);
 
-  const abrirFormulario = (): void => {
+  const abrirFormulario = (categoria: Categoria | null): void => {
+    setCategoriaEditando(categoria);
     setFormKey((atual) => atual + 1);
     setShowForm(true);
   };
@@ -30,7 +33,7 @@ export default function CategoriasView(): React.ReactNode {
             ? `${categorias.length} ${categorias.length === 1 ? 'categoria cadastrada' : 'categorias cadastradas'}`
             : undefined
         }
-        onAdd={abrirFormulario}
+        onAdd={(): void => abrirFormulario(null)}
       />
 
       {loading ? (
@@ -40,7 +43,7 @@ export default function CategoriasView(): React.ReactNode {
           icon="albums-outline"
           message="Nenhuma categoria cadastrada"
           actionLabel="Adicionar Categoria"
-          onAction={abrirFormulario}
+          onAction={(): void => abrirFormulario(null)}
         />
       ) : (
         <ScrollView
@@ -51,6 +54,7 @@ export default function CategoriasView(): React.ReactNode {
             <CategoriaCard
               key={categoria.id}
               categoria={categoria}
+              onEditar={(): void => abrirFormulario(categoria)}
               onDeletar={(): void => deletar(categoria)}
             />
           ))}
@@ -60,6 +64,7 @@ export default function CategoriasView(): React.ReactNode {
       <CategoriaFormModal
         key={formKey}
         visivel={showForm}
+        categoria={categoriaEditando}
         onFechar={(): void => setShowForm(false)}
         onSalvar={salvar}
       />

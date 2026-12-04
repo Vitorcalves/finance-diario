@@ -1,8 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { type CompositeNavigationProp, useNavigation } from '@react-navigation/native';
+import {
+  type CompositeNavigationProp,
+  type RouteProp,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import dayjs from 'dayjs';
@@ -60,14 +65,24 @@ export default function HomeView(): React.ReactNode {
    * O (+) reabre o que ficou digitado no formulario; so depois de um cupom ele
    * nasce de novo, sem os dados da nota.
    */
-  const abrirNovoLancamento = (): void => {
+  const abrirNovoLancamento = useCallback((): void => {
     if (rascunho !== null) {
       setRascunho(null);
       setFormKey((atual) => atual + 1);
     }
 
     setFormAberto(true);
-  };
+  }, [rascunho]);
+
+  // Atalho do icone ou "+" do widget (F6): cada pedido abre o formulario uma vez.
+  const pedidoNovo = useRoute<RouteProp<HomeStackParamList, 'HomeMain'>>().params?.novoLancamento;
+  const pedidoAtendido = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (pedidoNovo !== undefined && pedidoNovo !== pedidoAtendido.current) {
+      pedidoAtendido.current = pedidoNovo;
+      abrirNovoLancamento();
+    }
+  }, [pedidoNovo, abrirNovoLancamento]);
 
   const cupom = useCupomFiscal(abrirRascunho);
   const {
@@ -139,7 +154,7 @@ export default function HomeView(): React.ReactNode {
           <View style={styles.tituloTextos}>
             <Text style={sharedStyles.sectionTitle}>Lançamentos</Text>
             <Text style={sharedStyles.sectionHint}>
-              Arraste para o lado: categoria, tags ou excluir
+              Arraste para o lado: categoria, tags, repetir ou excluir
             </Text>
           </View>
           <Pressable
@@ -189,6 +204,7 @@ export default function HomeView(): React.ReactNode {
           tagsPorTransacao={tagsPorTransacao}
           definirTags={definirTags}
           criarTag={criarTag}
+          onDuplicar={abrirRascunho}
           ListHeaderComponent={cabecalhoLista}
           ListEmptyComponent={
             <EmptyState

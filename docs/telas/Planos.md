@@ -48,7 +48,7 @@ a próxima cobrança. Encerrar para as cobranças futuras; excluir apaga o plano
   - Parcelamento: barra de progresso "N de M pagas · R$ X" e "Total R$ Y" (verde quando quitado).
   - Assinatura: "Equivale por mês" (frequência não mensal) e "Já pago" / "Já recebido" com quantas cobranças e quanto.
   - "Próxima cobrança" / "Próxima entrada" com a data; ou "Quitado" / "Encerrado em" com a data de fim.
-  - Botões **Encerrar** (só em andamento) e **Excluir**.
+  - Botões **Editar** (só assinatura e salário em andamento), **Encerrar** (só em andamento) e **Excluir**.
 - Sem planos: "Nenhuma assinatura ou parcelamento", com "Nova assinatura" e a dica de marcar "compra parcelada" ao
   lançar um gasto.
 
@@ -68,6 +68,22 @@ Painel "Nova assinatura" ("Streaming, academia, plano do celular..."):
   no cartão.
 - Salário sem descrição vira "Salário — <caixa>".
 - Ao salvar, a assinatura é criada e as cobranças até o fim do mês já são geradas. Aviso: "Assinatura "X" criada".
+
+### Editar assinatura (reajuste, S7)
+
+"Editar" no cartão abre o mesmo painel como **Editar assinatura**, com o subtítulo "Vale a partir da próxima cobrança
+(DD/MM/AAAA). As que já venceram ficam como estão."
+
+- Mudam: descrição, valor, categoria, conta (no salário, o caixa que recebe) e empresa.
+- Não mudam: o tipo (cobrança ou salário), a frequência e a 1ª cobrança. O painel mostra "Mensal, desde DD/MM/AAAA.
+  Para mudar o ritmo ou o dia, encerre e crie outra."
+- Ao salvar ("Salvar alterações"), `reajustarAssinatura` numa transação: apaga as cobranças com data depois de hoje,
+  grava o plano com os dados novos, volta o `gerado_ate` para hoje, apaga as faturas que ficaram vazias e gera de novo
+  as cobranças até onde o gerador já tinha ido (no mínimo o fim do mês), com os números de sempre. As tags do plano
+  voltam para as cobranças novas. A cobrança de hoje conta como vencida e fica com o valor antigo.
+- O "Já pago" continua contando as cobranças antigas pelo valor que tiveram. Aviso: ""X" atualizada nas próximas
+  cobranças".
+- Uma cobrança futura apagada à mão volta depois de editar o plano (ela é gerada de novo).
 
 ### Encerrar e excluir
 
@@ -125,6 +141,7 @@ de fora).
   (`plano_id`, `parcela_numero`) impede duplicar; cobranças até `gerado_ate` não voltam (uma cobrança apagada à mão
   continua apagada). No cartão, cada cobrança vira `compra_cartao` na fatura do ciclo da própria data. Cada cobrança
   nova herda a categoria do plano e as tags das cobranças existentes. A descrição ganha "(3ª cobrança)" ou "(3/10)".
+- `editarAssinatura` → mesma validação de `salvarAssinatura`; chama `reajustarAssinatura` (ver "Editar assinatura").
 - `encerrar` → `cancelarPlano(plano)`; `excluir` → `deletePlanoById` (cascata).
 
 ## Models e tabelas
@@ -132,7 +149,7 @@ de fora).
 | Função                                              | Módulo                    | Tabelas                                     |
 |-----------------------------------------------------|---------------------------|---------------------------------------------|
 | `listPlanos`, `deletePlanoById`                     | `planosPagamento.ts`      | `planos_pagamento` (+ cascata em `transacoes`) |
-| `materializarPlanos`, `criarAssinatura`, `cancelarPlano` | `materializacaoPlanos.ts` | `planos_pagamento`, `transacoes`, `faturas`, `transacoes_tags` |
+| `materializarPlanos`, `criarAssinatura`, `reajustarAssinatura`, `cancelarPlano` | `materializacaoPlanos.ts` | `planos_pagamento`, `transacoes`, `faturas`, `transacoes_tags` |
 | `listCobrancasDePlanos`                             | `transacoesModel.ts`      | `transacoes`                                |
 | `listContasPorTipo`                                 | `contas.ts`               | `contas`                                    |
 | `listEmpresas`, `listCategoriasLancamento`          | vários                    | cadastros                                   |
@@ -152,6 +169,7 @@ Utilitários: `ocorrenciasAte`, `proximaOcorrencia`, `custoMensalEquivalente`, `
 | Valor zero                       | "Informe o valor da cobrança"                                  |
 | Data inválida                    | "Informe uma data válida para a 1ª cobrança"                   |
 | Falha ao salvar                  | "Não foi possível salvar a assinatura"                         |
+| Editar plano encerrado ou parcelamento | "Não deu para editar": "A assinatura já foi encerrada." / "Só assinaturas podem ser editadas." |
 | Falha ao encerrar / excluir      | "Não foi possível encerrar o plano" / "... excluir o plano"    |
 | Falha ao carregar                | "Não foi possível carregar as assinaturas e parcelamentos"     |
 
@@ -159,6 +177,8 @@ Utilitários: `ocorrenciasAte`, `proximaOcorrencia`, `custoMensalEquivalente`, `
 
 - `src/models/materializacaoPlanos.test.ts`: compra parcelada, assinatura (horizonte, numeração, frequência anual,
   fim previsto, no cartão), cancelamento e salário.
+- `src/models/reajusteAssinatura.test.ts`: reajuste só nas cobranças futuras, descrição, cobrança de hoje, troca para
+  o cartão e de volta (fatura vazia apagada), tags mantidas, salário e recusas.
 - `src/utils/parcelas.test.ts`: rateio, datas de fim de mês, ocorrências e custo mensal.
 - `src/models/transacoesModel.test.ts`, bloco `listCobrancasDePlanos`.
 
@@ -166,7 +186,7 @@ Utilitários: `ocorrenciasAte`, `proximaOcorrencia`, `custoMensalEquivalente`, `
 
 - No modo salário, tocar em "Salvar assinatura" sem escolher o caixa não faz nada: o painel retorna antes de chegar à
   validação do hook ("Escolha o caixa que recebe o salário"), que nunca aparece (pendência em Tarefas).
-- Não há edição de plano: para mudar valor ou dia, é preciso encerrar e criar outro.
+- Parcelamento não se edita; numa assinatura, mudar a frequência ou o dia ainda pede encerrar e criar outra.
 - Excluir um plano no cartão não chama a limpeza de faturas vazias, só o encerrar chama (pendência em Tarefas).
 - Sem seta de voltar no header (pendência em Tarefas).
 - A categoria e as tags de um plano mudam pelas listas de lançamentos (deslizar uma parcela), não por esta tela.

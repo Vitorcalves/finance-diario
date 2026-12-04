@@ -190,9 +190,13 @@ Estado do projeto no dia da análise: `npm run typecheck` passa, `npm test` pass
   descrição, empresa nem conta. Um valor digitado errado obriga a excluir e lançar de novo, com todos os itens. Abrir
   o `NovoLancamentoForm` em modo edição (o `RascunhoLancamento` já preenche quase tudo). Começar pelo lançamento
   avulso; no cartão, mudar a data ou a conta precisa trocar a fatura (`garantirFatura` e `apagarFaturasVazias`).
-- [ ] **S7. Editar assinatura (reajuste):** não há edição de plano. Quando o streaming aumenta, é preciso encerrar e
+- [x] **S7. Editar assinatura (reajuste):** não há edição de plano. Quando o streaming aumenta, é preciso encerrar e
   criar outra, e o "Já pago" recomeça do zero. O `updatePlano` já existe: editar valor, descrição e conta valendo só
-  para as cobranças que ainda não venceram.
+  para as cobranças que ainda não venceram. Feito: "Editar" no cartão da assinatura ativa abre o formulário em modo
+  edição (descrição, valor, empresa, categoria, conta; tipo, frequência e 1ª cobrança ficam). O
+  `reajustarAssinatura` (`materializacaoPlanos.ts`) apaga as cobranças de hoje em diante, grava o plano e gera de
+  novo com os dados novos, com as tags do plano; as já vencidas e o "Já pago" continuam. Teste em
+  `src/models/reajusteAssinatura.test.ts`.
 - [ ] **S8. Ajustar saldo da conta:** não há como registrar o rendimento de uma reserva nem acertar a diferença entre
   o caixa e o extrato do banco. O formulário de lançamento só lista caixas e cartões, e a reserva só recebe
   transferência. Ação "Ajustar saldo" no "..." da conta: o usuário informa o saldo real e o app grava a diferença
@@ -230,8 +234,9 @@ Estado do projeto no dia da análise: `npm run typecheck` passa, `npm test` pass
 - [ ] **S18. Juntar cadastros repetidos:** marcas, empresas e categorias repetidas de antes da regra do nome único
   continuam no banco, e a saída hoje é renomear ou excluir à mão. Ação "Juntar com..." que passa as variantes, os
   lançamentos e o histórico de preços para um dos dois e exclui o outro.
-- [ ] **S19. Editar categoria de produto:** a tela só cria e exclui. Corrigir o nome exige excluir e criar de novo, e
-  os produtos perdem o vínculo.
+- [x] **S19. Editar categoria de produto:** a tela só cria e exclui. Corrigir o nome exige excluir e criar de novo, e
+  os produtos perdem o vínculo. Feito: lápis no cartão abre o mesmo formulário com o nome; `updateCategoria` recusa
+  nome repetido (teste em `nomeRepetido.test.ts`) e os produtos continuam ligados.
 - [ ] **S20. Código de barras repetido:** o `ProdutoForm` aceita duas variantes com o mesmo código, e a leitura pela
   câmera usa a primeira que achar. Recusar no model, comparando só com as variantes ativas.
 - [ ] **S21. Locais como cadastro:** Muriaé e Viçosa são fixos em `src/utils/local.ts`; uma cidade nova pede mudança
@@ -436,19 +441,36 @@ As que mais combinam com o que o app já faz: F1, F3, F9, F16 e F17.
   abrir uma tela de conferência. Cada linha do extrato fica como "já lançado" (mesmo valor e data próxima na mesma
   conta), "novo" (vira lançamento, com a categoria sugerida pela descrição) ou "ignorar". Guardar o identificador da
   linha (`FITID` do OFX) em `transacoes`, para o mesmo extrato não entrar duas vezes. Serve também para conferir a
-  fatura do cartão (S9).
+  fatura do cartão (S9). Feito: Menu › Financeiro › Importar extrato ([doc](telas/ImportarExtrato.md)). Leitores em
+  `src/utils/extratoBancario.ts` (OFX 1 e 2, CSV com cabeçalho em português ou inglês), conferência em
+  `src/utils/conferenciaExtrato.ts` (mesmo valor, até 3 dias, cada lançamento casa com uma linha só) e gravação em
+  `src/models/extrato.ts`, todos com teste. Mudança no plano: o identificador ficou numa tabela própria,
+  `extrato_linhas` (migration 024), e não em `transacoes`, porque a linha ignorada também precisa ser lembrada e não
+  tem lançamento; a linha ligada a um lançamento que já existia também não mexe nele.
 - [ ] **F3. Modelos e duplicar lançamento:** gastos que se repetem sem data certa ("Ônibus R$ 5,50", "Almoço no
   trabalho") viram modelos de um toque. Ação "Duplicar" ao deslizar o lançamento (abre o formulário preenchido, com a
   data de hoje) e "Salvar como modelo"; os modelos aparecem como chips no topo do `NovoLancamentoForm`. O
-  `RascunhoLancamento` já carrega tudo o que o modelo precisa guardar.
+  `RascunhoLancamento` já carrega tudo o que o modelo precisa guardar. Feito: ação "Repetir" ao arrastar o
+  lançamento (Home: "Duplicar" e "Salvar como modelo"; Busca: "Salvar como modelo"), com as tags e os itens; tabela
+  `modelos_lancamento` (migration 023, `src/models/modelosLancamento.ts`) e chips no topo do formulário, do mais
+  usado para o menos usado; segurar o chip remove. Testes em `modelosLancamento.test.ts` e
+  `repetirLancamento.test.ts`.
 - [ ] **F4. Autocompletar pela descrição:** ao digitar a descrição, sugerir as já usadas e, ao escolher uma, preencher
   categoria, empresa e o valor da última vez. Hoje só a empresa sugere a categoria; lançamento sem empresa ("Uber",
-  "Pix aluguel") começa sempre do zero. Comparar com `normalizarTexto` (`src/utils/busca.ts`).
-- [ ] **F5. Somar no campo de valor:** botão "+" ao lado do valor para somar parcelas de uma conta ("35,00 + 12,50")
-  sem sair para a calculadora. O `BrazilianIntegerInput` continua igual; a soma fica no formulário.
-- [ ] **F6. Atalhos do ícone e widget:** segurar o ícone do app abre "Novo lançamento", "Nota por voz" e "Lista de
+  "Pix aluguel") começa sempre do zero. Comparar com `normalizarTexto` (`src/utils/busca.ts`). Feito: a partir de 2
+  letras aparecem até 4 descrições já usadas do mesmo tipo (`src/utils/sugestoesDescricao.ts`, com teste; a igual e a
+  que começa igual primeiro). Escolher preenche só o que está vazio: categoria (se não foi escolhida à mão), empresa
+  e o valor da última vez.
+- [x] **F5. Somar no campo de valor:** botão "+" ao lado do valor para somar parcelas de uma conta ("35,00 + 12,50")
+  sem sair para a calculadora. O `BrazilianIntegerInput` continua igual; a soma fica no formulário. Feito (conferido
+  em 03/12): calculadora de + − × ÷ no campo de valor (`ValorComConta`).
+- [x] **F6. Atalhos do ícone e widget:** segurar o ícone do app abre "Novo lançamento", "Nota por voz" e "Lista de
   compras" (`expo-quick-actions`); um widget do Android mostra o saldo e o gasto do mês, com um botão "+"
-  (`react-native-android-widget`). Pede build nativo.
+  (`react-native-android-widget`). Pede build nativo. Feito no código (03/12), falta o build: pacotes instalados com
+  `npx expo install`, `scheme: financediario` e os dois plugins no `app.json` (widget `ResumoMes`, atualizado a cada
+  30 minutos e quando a Home carrega). Destinos e links em `src/utils/atalhosApp.ts` e o resumo em
+  `src/models/resumoWidget.ts`, com teste. Para valer no aparelho: `npx expo prebuild --platform android` e o build.
+  Melhoria futura: ícones próprios para os atalhos (`androidIcons` do plugin) e a imagem de prévia do widget.
 - [ ] **F7. Capturar a notificação do banco:** apps de finanças leem a notificação "Compra aprovada R$ 35,00 em
   PADARIA X" e criam o lançamento. Aqui ela viraria uma nota em `notas_lancamento`, que o `interpretarNota` já sabe
   ler; o usuário só confere e lança. Caminho mais leve: "Compartilhar com o Finance Diário", para mandar o texto de um

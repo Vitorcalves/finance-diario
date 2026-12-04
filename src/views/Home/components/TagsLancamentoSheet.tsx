@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { BottomSheet, Button, PressableScale, Text, TextInput } from '../../../components/ui';
 import { type Tag, ValidacaoTagError } from '../../../models/tags';
-import { fontSize, fontWeight, iconSize, makeStyles, radius, spacing, useTheme } from '../../../theme';
+import {
+  fontSize,
+  fontWeight,
+  iconSize,
+  makeStyles,
+  radius,
+  spacing,
+  useTheme,
+} from '../../../theme';
 import { vibrarSelecao } from '../../../utils/haptics';
 
 type TagsLancamentoSheetProps = {

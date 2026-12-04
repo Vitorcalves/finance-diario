@@ -154,7 +154,7 @@ const paraBase64 = (bytes: Uint8Array): string => {
 };
 
 /** Devolve `null` quando o texto nao e base64 valido. */
-const deBase64 = (texto: string): Uint8Array | null => {
+export const deBase64 = (texto: string): Uint8Array | null => {
   const tamanho = texto.length;
 
   if (tamanho % 4 !== 0) {

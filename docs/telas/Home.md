@@ -15,6 +15,9 @@ Cupom lê o QR Code do cupom fiscal (NFC-e de MG) e abre esse formulário com a 
 
 - **Entrada:** é a rota inicial do app (`initialRouteName="Home"`). Tocar de novo na aba Início, já selecionada, volta
   para cá.
+- **De fora do app (F6):** o atalho "Novo lançamento" do ícone e o "+" do widget abrem a Home com
+  `{ novoLancamento: <número do pedido> }`, e a tela abre o formulário como o (+) faz (uma vez por pedido). A Home,
+  ao recarregar, redesenha o widget com o mesmo saldo e gasto do mês (`atualizarWidget`).
 - **Saídas:**
   - Lupa do header e "Ver todos" → `BuscaLancamentos`, na mesma pilha, sem filtros.
   - Atalho **Lista** → `ListaCompras`; atalho **Notas** → `NotasLancamento`.
@@ -132,9 +135,16 @@ dados da nota.
     na 1ª parcela.
   - Lançamento lido do QR Code do cupom (com `chave_nfce`) ganha o botão **Nota** (ícone de recibo, contornado) antes
     da linha "categoria · empresa". Ele abre o painel da nota fiscal (`NotaFiscalSheet`, abaixo).
-- Arrastar a linha para a esquerda (`SwipeableRow`) mostra três ações:
+- Arrastar a linha para a esquerda (`SwipeableRow`) mostra até quatro ações:
   - **Categoria:** painel (`OpcoesSheet`) com as categorias do tipo do lançamento (saída ou entrada) e "Sem categoria".
   - **Tags:** só em gasto e entrada (natureza `movimento` ou `compra_cartao`); abre o `TagsLancamentoSheet`.
+  - **Repetir (F3):** só em gasto e entrada avulsos (sem plano). Abre o painel "Repetir "X"" com:
+    - **Duplicar:** abre o novo lançamento preenchido com a descrição, o valor, a conta, a categoria, a empresa, as
+      tags e os itens, com a data de hoje. A chave da nota fiscal não vai junto. Só na Home (a Busca não tem o
+      formulário).
+    - **Salvar como modelo:** grava descrição, tipo, valor, conta, categoria e empresa como modelo (sem data, itens
+      nem tags). Já existindo um modelo com a mesma descrição e tipo, ele é atualizado ("Modelo "X" atualizado");
+      senão, ""X" virou modelo: aparece no topo do novo lançamento".
   - **Excluir:** apaga na hora, sem perguntar, e mostra o aviso com "Desfazer".
 - Em parcela ou assinatura, categoria e tags valem para o plano inteiro; o aviso diz "aplicada a todas as parcelas".
 - Puxar para baixo atualiza (`RefreshControl`). Sem lançamentos: "Nenhum lançamento ainda" com a dica do +.
@@ -145,6 +155,11 @@ dados da nota.
 
 Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante (`Fab`).
 
+- **Modelos (F3):** chips no topo ("Modelos · segure para remover", `ModelosLancamento`), do mais usado para o menos
+  usado. Um toque aplica o modelo: tipo, descrição, valor (o campo fica vazio se o modelo não tem valor), conta,
+  categoria e empresa; o que não existe mais (empresa excluída, conta inativada) fica de fora. Salvar o lançamento
+  conta um uso do modelo. Segurar o chip pergunta "Remover o modelo "X"?" e apaga só o modelo. Some quando o
+  formulário veio de um cupom fiscal.
 - **Tipo:** Saída, Entrada ou Transferência (`SegmentedControl`). Trocar o tipo limpa a categoria se ela for do outro
   tipo.
 - **Cupom fiscal:** com o rascunho de uma nota, um cartão no topo diz "Lido do cupom fiscal" ou, quando a leitura
@@ -166,6 +181,14 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
   categoria, desde que o usuário ainda não tenha escolhido uma: se a empresa tem categorias vinculadas no cadastro
   ([Empresas](Empresas.md)), a usada por último entre elas ou a única; sem vínculo, a do último lançamento na empresa.
 - **Descrição:** opcional quando há itens (usa a do 1º item) e na transferência ("Transferência entre contas").
+- **Autocompletar (F4):** a partir de 2 letras, até 4 descrições já lançadas aparecem embaixo do campo
+  (`SugestoesDescricao`), cada uma com o valor, a categoria e a empresa da última vez. Primeiro as que começam com o
+  texto, depois as que têm uma palavra começando com ele e por fim as que contêm todas as palavras digitadas; no
+  empate, a mais usada e a mais recente. Comparação sem maiúsculas nem acentos (`normalizarTexto`). Tocar usa a
+  descrição e preenche só o que está vazio: a categoria (se não foi escolhida à mão), a empresa e o valor (se o campo
+  está vazio e sem conta aberta). Só do tipo do lançamento (saída ou entrada), sem itens e fora da transferência. A
+  base são os 3.000 lançamentos avulsos mais recentes (`listLancamentosRecentes`, sem parcelas nem assinaturas, que
+  têm "(3/10)" na descrição), agrupados por `agruparDescricoes`; a regra fica em `src/utils/sugestoesDescricao.ts`.
 - **Data:** chips Hoje / Ontem e campo DD/MM/AAAA (`BrazilianDateInput`).
 - **Empresa:** `SeletorMultiplo` de escolha única, com busca, em ordem alfabética. Com uma categoria escolhida, lista
   só as empresas vinculadas a ela e as que não têm categoria nenhuma, com o aviso "Mostrando as empresas de X. Digite
@@ -178,9 +201,9 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
 - Ao salvar com sucesso: limpa o formulário, fecha e mostra o aviso ("Saída de R$ X registrada", "Compra parcelada em
   Nx registrada", "Transferência de R$ X registrada" ou a `mensagemSucesso` recebida).
 - **Rascunho:** a prop `rascunho` (`RascunhoLancamento`) abre o formulário preenchido (tipo, descrição, valor, data,
-  conta, parcelas, empresa, categoria, itens, chave da NFC-e e avisos). Ela é lida só na montagem; quem usa troca a
+  conta, parcelas, empresa, categoria, itens, tags, chave da NFC-e e avisos). Ela é lida só na montagem; quem usa troca a
   `key` do formulário para aplicar outro rascunho. A Home usa no cupom fiscal; a Lista de compras e as Notas para
-  lançar também usam. A chave da nota vai junto no lançamento salvo (menos na transferência).
+  lançar também usam, e o Duplicar da lista. A chave da nota vai junto no lançamento salvo (menos na transferência).
 
 ### Item do lançamento (`LancamentoItemForm`)
 
@@ -256,6 +279,8 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
 | `components/ParcelamentoSelector.tsx`   | Chave, contador e prévia do parcelamento                                       |
 | `components/TagsLancamentoSheet.tsx`    | Painel de tags de um lançamento                                                |
 | `components/EmpresaDaNotaSheet.tsx`     | Painel "Empresa da nota": apontar a loja já cadastrada, cadastrar ou seguir sem |
+| `components/ModelosLancamento.tsx`      | Chips dos modelos no topo do formulário (F3)                                   |
+| `components/SugestoesDescricao.tsx`     | Descrições já usadas embaixo do campo de descrição (F4)                        |
 
 Árvore da tela:
 
@@ -266,12 +291,13 @@ HomeView
 │   ├── cabeçalho: ResumoTotais + AtalhosRapidos + título "Lançamentos"
 │   ├── SectionList → CabecalhoDia + SwipeableRow → TransacaoItem
 │   ├── OpcoesSheet (categoria)
+│   ├── OpcoesSheet (repetir: duplicar ou salvar como modelo)
 │   ├── TagsLancamentoSheet
 │   └── NotaFiscalSheet
 ├── Fab (+)
 ├── NovoLancamentoForm (BottomSheet, key trocada a cada cupom)
-│   ├── cartão do cupom fiscal (avisos), SegmentedControl, BrazilianIntegerInput, ChipSelector (conta), SeletorCategoria
-│   ├── BrazilianDateInput, SeletorMultiplo (empresa), SeletorMultiplo (tags) + NomeSimplesForm
+│   ├── ModelosLancamento, cartão do cupom fiscal (avisos), SegmentedControl, BrazilianIntegerInput, ChipSelector (conta), SeletorCategoria
+│   ├── SugestoesDescricao, BrazilianDateInput, SeletorMultiplo (empresa), SeletorMultiplo (tags) + NomeSimplesForm
 │   ├── LancamentoItemCard*, LancamentoItemForm (SeletorMultiplo, ChipSelector, ScannerCodigoBarras)
 │   └── ParcelamentoSelector
 ├── ScannerCodigoBarras modo "qr" (Modal, só com o atalho Cupom)
@@ -323,7 +349,8 @@ compras, transacoes)` e os mapas id → empresa e id → categoria.
 
 - A cada abertura, `useCatalogoLancamento().carregar()` relê empresas, produtos, variantes, marcas, categorias, contas
   caixa e cartão ativas, a última categoria de cada empresa (`ultimaCategoriaPorEmpresa`), as categorias vinculadas a
-  cada empresa (`listCategoriasPorEmpresa`) e as tags. Um produto criado agora já aparece.
+  cada empresa (`listCategoriasPorEmpresa`), as tags, os lançamentos avulsos recentes (`listLancamentosRecentes`, para
+  o autocompletar) e os modelos (`listModelos`). Um produto criado agora já aparece.
 - `opcoesDeEmpresa` e `sugerirCategoriaDaEmpresa` (`src/utils/empresasPorCategoria.ts`) decidem quais empresas a
   categoria esconde e qual categoria a empresa sugere. A empresa escondida entra no seletor como opção `oculta`, a
   mesma regra do produto eventual: só aparece quando buscada.
@@ -381,6 +408,8 @@ a ser gerada.
 | `listProdutos`, `listProdutoVariantes`, `listMarcas` | `produtos.ts`, `produtoVariantes.ts`, `marcas.ts` | `produtos`, `produto_variantes`, `marcas` |
 | `getLocalPadrao`                             | `settingsModel.ts`         | `settings` (chave `local_padrao`)                         |
 | `buscarLancamentoDaNota`                     | `transacoesModel.ts`       | `transacoes` (`chave_nfce`)                               |
+| `listLancamentosRecentes`                    | `transacoesModel.ts`       | `transacoes`                                              |
+| `listModelos`, `salvarModelo`, `registrarUsoModelo`, `deleteModelo` | `modelosLancamento.ts` | `modelos_lancamento` (migration 023) |
 | `listDeParaItensNfce`, `gravarDeParaItemNfce` | `nfceItensVariantes.ts`   | `nfce_itens_variantes`                                    |
 | `getEmpresaById`, `insertEmpresa`, `updateEmpresa` (cupom) | `empresas.ts` | `empresas`, `empresas_categorias_lancamento`             |
 
@@ -396,7 +425,9 @@ Utilitários do cupom: `lerQrCodeNfce`, `urlConsultaMg`, `urlPermitidaNaConsulta
 Utilitários: `projetarMes` (`utils/projecaoMes.ts`), `agruparPorDia`, `agruparItensPorTransacao`, `faturaDaCompra`
 (`utils/cartao.ts`), `dividirEmParcelas` e `parcelasDaCompra` (`utils/parcelas.ts`), `progressoDaMeta` e `corDaConta`
 (`utils/contas.ts`), `ehGranel`, `medidaGranel`, `rotuloVariante` e `rotuloQuantidade` (`utils/variantes.ts`),
-`formatarDiaRelativo` e `toCurrency` (`utils/format.ts`).
+`formatarDiaRelativo` e `toCurrency` (`utils/format.ts`), `agruparDescricoes` e `sugerirDescricoes`
+(`utils/sugestoesDescricao.ts`), `podeRepetir`, `rascunhoParaDuplicar` e `modeloDoLancamento`
+(`utils/repetirLancamento.ts`).
 
 ## Regras de cálculo
 
@@ -440,6 +471,8 @@ Utilitários: `projetarMes` (`utils/projecaoMes.ts`), `agruparPorDia`, `agruparI
 | Cadastrar sem nome                            | "Informe o nome da loja."                                  |
 | Falha ao gravar o CNPJ na empresa             | "Não foi possível gravar o CNPJ. O lançamento segue com a empresa." |
 | Falha ao montar o rascunho                    | "Não foi possível preparar o lançamento da nota."          |
+| Modelo sem descrição ou com mais de 60 letras | Motivo do `ValidacaoModeloError` (alerta "Modelo")         |
+| Falha ao salvar ou remover modelo             | "Não foi possível salvar o modelo" / "... remover o modelo" |
 
 Os avisos de validação do formulário de lançamento abrem "Confira o lançamento", vibram (`vibrarAviso`) e não fecham
 o painel. No painel de tags o título é "Confira a tag".
@@ -454,6 +487,11 @@ o painel. No painel de tags o título é "Confira a tag".
 - `src/models/tags.test.ts`, `src/models/transferencias.test.ts`, `src/models/naturezaTransacao.test.ts`,
   `src/models/contas.test.ts` e `src/models/categoriasLancamento.test.ts`.
 - `src/utils/projecaoMes.test.ts`, `parcelas.test.ts`, `cartao.test.ts` e `format.test.ts`.
+- Autocompletar (F4): `src/utils/sugestoesDescricao.test.ts` (agrupar, ordem das sugestões, tipo, limite) e
+  `src/models/transacoesModel.test.ts`, bloco `listLancamentosRecentes`.
+- Modelos e duplicar (F3): `src/models/modelosLancamento.test.ts` (gravar, atualizar o de mesma descrição, ordem por
+  uso, categoria apagada) e `src/utils/repetirLancamento.test.ts` (o que se repete, rascunho do duplicar, dados do
+  modelo).
 - Nota do lançamento: `src/utils/detalhesNotaFiscal.test.ts` (CNPJ, número, série, mês, UF, contingência, NF-e e
   chave inválida).
 - Cupom fiscal: `src/utils/chaveNfce.test.ts` (dígito verificador, QR Code das versões 2 e 3, contingência, outro

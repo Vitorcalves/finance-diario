@@ -14,12 +14,13 @@ import { apagarFaturasVazias, garantirFatura } from './faturas';
 import { contabilizadoDe, type NaturezaTransacao } from './naturezaTransacao';
 import {
   atualizarGeradoAte,
+  getPlanoById,
   insertPlano,
   listPlanosAtivos,
   type PlanoPagamento,
   updatePlano,
 } from './planosPagamento';
-import { herdarTagsDoPlano } from './tags';
+import { herdarTagsDoPlano, restaurarTagsTransacao, tagsDoPlano } from './tags';
 import { deleteTransacoesFuturasDoPlano } from './transacoesModel';
 
 /**
@@ -397,4 +398,94 @@ export const cancelarPlano = async (
     await deleteTransacoesFuturasDoPlano(plano.id, dataFim);
     // Parcelas futuras apagadas podem ter esvaziado a fatura do ciclo.
     await apagarFaturasVazias();
+  });
+
+/** O que muda numa assinatura em andamento (reajuste do streaming, troca do cartao). */
+export type DadosReajusteAssinatura = {
+  descricao: string;
+  /** Valor de cada cobranca, ja com sinal (negativo na cobranca, positivo no salario). */
+  valorParcela: number;
+  empresaId: string | null;
+  categoriaId: string | null;
+  /** Conta que paga a cobranca; `null` = caixa padrao. */
+  contaId: string | null;
+  /** So entrada programada (salario): caixa que recebe. */
+  contaDestinoId: string | null;
+};
+
+/** Recusa de `reajustarAssinatura`: a mensagem vai direto para o usuario. */
+export class ReajustePlanoError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReajustePlanoError';
+  }
+}
+
+/**
+ * Edita uma assinatura em andamento valendo so para as cobrancas que ainda
+ * nao venceram (tarefa S7). As cobrancas ate `hoje` ficam como foram (o "Ja
+ * pago" nao recomeca); as futuras sao apagadas e geradas de novo com os dados
+ * novos, cada uma na fatura certa se a conta virou cartao. As tags do plano
+ * passam para as cobrancas novas. Data da 1a cobranca e frequencia nao mudam:
+ * o calendario e o numero das cobrancas continuam os mesmos.
+ *
+ * Devolve quantas cobrancas futuras foram geradas de novo.
+ */
+export const reajustarAssinatura = async (
+  planoId: string,
+  dados: DadosReajusteAssinatura,
+  hoje: string = dayjs().format('YYYY-MM-DD'),
+  ateData: string = horizontePadrao(),
+): Promise<number> =>
+  emTransacao(async () => {
+    const plano = await getPlanoById(planoId);
+
+    if (!plano) {
+      throw new ReajustePlanoError('A assinatura não existe mais.');
+    }
+
+    if (plano.tipo !== 'assinatura') {
+      throw new ReajustePlanoError('Só assinaturas podem ser editadas.');
+    }
+
+    if (!plano.ativo) {
+      throw new ReajustePlanoError('A assinatura já foi encerrada.');
+    }
+
+    const tagIds = await tagsDoPlano(planoId);
+    await deleteTransacoesFuturasDoPlano(planoId, hoje);
+
+    const reajustado: PlanoPagamento = {
+      ...plano,
+      descricao: dados.descricao,
+      valor_parcela: dados.valorParcela,
+      empresa_id: dados.empresaId,
+      categoria_id: dados.categoriaId,
+      conta_id: dados.contaId,
+      conta_destino_id: dados.contaDestinoId,
+      // O gerador volta para hoje e refaz as futuras que acabaram de sair.
+      gerado_ate: plano.gerado_ate && plano.gerado_ate > hoje ? hoje : (plano.gerado_ate ?? null),
+    };
+
+    await updatePlano(reajustado);
+    // A cobranca futura apagada pode ter esvaziado a fatura do cartao antigo.
+    await apagarFaturasVazias();
+
+    // Ate onde o gerador ja tinha ido (um mes futuro aberto na tela Mes), no minimo o horizonte.
+    const limite = plano.gerado_ate && plano.gerado_ate > ateData ? plano.gerado_ate : ateData;
+    const geradas = await gerarCobrancas(reajustado, limite);
+
+    if (tagIds.length > 0) {
+      const db = await getConnection();
+      const futuras = await db.getAllAsync<{ id: string }>(
+        'SELECT id FROM transacoes WHERE plano_id = ? AND data > ? AND parcela_numero > 0',
+        [planoId, hoje],
+      );
+
+      for (const futura of futuras) {
+        await restaurarTagsTransacao(futura.id, tagIds);
+      }
+    }
+
+    return geradas;
   });

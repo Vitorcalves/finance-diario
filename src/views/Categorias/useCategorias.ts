@@ -8,14 +8,18 @@ import {
   deleteCategoriaById,
   insertCategoria,
   listCategorias,
+  updateCategoria,
 } from '../../models/categorias';
 import { NomeRepetidoError } from '../../models/nomeRepetido';
 
 export type UseCategorias = {
   categorias: Categoria[];
   loading: boolean;
-  /** Cria a categoria e devolve `true` quando deu certo. */
-  salvar: (nome: string) => Promise<boolean>;
+  /**
+   * Cria a categoria ou, com `categoriaEditando`, troca o nome dela (os
+   * produtos continuam ligados). Devolve `true` quando deu certo.
+   */
+  salvar: (nome: string, categoriaEditando: Categoria | null) => Promise<boolean>;
   deletar: (categoria: Categoria) => void;
 };
 
@@ -44,7 +48,7 @@ export function useCategorias(): UseCategorias {
   );
 
   const salvar = useCallback(
-    async (nome: string): Promise<boolean> => {
+    async (nome: string, categoriaEditando: Categoria | null): Promise<boolean> => {
       const nomeLimpo = nome.trim();
 
       if (!nomeLimpo) {
@@ -53,14 +57,18 @@ export function useCategorias(): UseCategorias {
       }
 
       try {
-        await insertCategoria({
-          id: uuidv4(),
-          nome: nomeLimpo,
-          created_at: new Date().toISOString(),
-        });
+        if (categoriaEditando) {
+          await updateCategoria({ id: categoriaEditando.id, nome: nomeLimpo });
+        } else {
+          await insertCategoria({
+            id: uuidv4(),
+            nome: nomeLimpo,
+            created_at: new Date().toISOString(),
+          });
+        }
 
         await carregar();
-        toast.mostrar('Categoria adicionada');
+        toast.mostrar(categoriaEditando ? 'Categoria atualizada' : 'Categoria adicionada');
         return true;
       } catch (error: unknown) {
         if (error instanceof NomeRepetidoError) {

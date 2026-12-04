@@ -10,6 +10,7 @@ import GraficoAcumulado from './components/GraficoAcumulado';
 import GraficoCategoria from './components/GraficoCategoria';
 import GraficoDiario from './components/GraficoDiario';
 import GraficoLocal from './components/GraficoLocal';
+import LimitesCategoria from './components/LimitesCategoria';
 import ResumoMes from './components/ResumoMes';
 import SeletorMes from './components/SeletorMes';
 import { useMensal } from './useMensal';
@@ -36,6 +37,7 @@ export default function MensalView(): React.ReactNode {
     resumo,
     gastoPorLocal,
     gastoPorCategoria,
+    limites,
     comparativo,
     acumuladoAnterior,
     projecaoPorDia,
@@ -142,6 +144,8 @@ export default function MensalView(): React.ReactNode {
                   mesFuturo={mesFuturo}
                   diasDecorridos={diasDecorridos}
                 />
+
+                <LimitesCategoria limites={limites} mes={mesSelecionado} />
 
                 <GraficoAcumulado
                   dias={dias}

@@ -20,6 +20,7 @@ import { migration018 } from './018_tags_eventos';
 import { migration019 } from './019_empresas_categorias';
 import { migration020 } from './020_exclusao_logica';
 import { migration021 } from './021_nota_fiscal';
+import { migration022 } from './022_limite_categoria';
 
 export const migrations: Migration[] = [
   migration001,
@@ -43,4 +44,5 @@ export const migrations: Migration[] = [
   migration019,
   migration020,
   migration021,
+  migration022,
 ];

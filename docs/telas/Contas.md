@@ -10,7 +10,7 @@ Voltar ao [Relatório de telas](<../Relatório de telas — Finance Diário.md>)
 Mostra onde o dinheiro está: os **caixas** (conta corrente, carteira; entram no saldo disponível), as **reservas** de
 investimento (dinheiro guardado para um objetivo, com meta opcional) e os **cartões** de crédito (acumulam dívida até a
 fatura ser paga). Tem o resumo do saldo, das reservas e do que está em aberto nos cartões, os aportes e resgates das
-reservas, o extrato de cada reserva e o acesso às faturas de cada cartão.
+reservas, os rendimentos lançados direto nelas, o extrato de cada reserva e o acesso às faturas de cada cartão.
 
 ## Navegação
 
@@ -51,7 +51,8 @@ Até três quadros, só com contas ativas:
   (a dívida, positiva) ou "Crédito" (pago a mais).
 - Reserva com meta: barra de progresso e "62% da meta · faltam R$ 1.900" ou "Meta atingida". O percentual é
   arredondado para baixo, então só mostra 100% quando a meta chega.
-- Botões do dia a dia: **Aportar** e **Resgatar** (reserva ativa, se há caixa ativo) e **Ver faturas** (cartão ativo).
+- Botões do dia a dia: **Aportar** e **Resgatar** (reserva ativa, se há caixa ativo), **Rendeu** (reserva ativa) e
+  **Ver faturas** (cartão ativo).
 - Conta inativa aparece apagada.
 
 ### Menu "..." (`MenuAcoes`)
@@ -85,12 +86,28 @@ Título com o nome e o subtítulo "Saldo: R$ X" (ou "Em aberto"/"Crédito"). Aç
   resgate sem saldo é permitido e deixa a conta negativa.
 - Grava uma transferência e avisa "Aporte registrado" / "Resgate registrado".
 
+### Rendimento (`RendimentoReservaModal`, tarefa 9)
+
+- "Rendimento de X", subtítulo "Entra direto na reserva, sem passar pelo caixa." Antes era preciso dar entrada no
+  caixa e depois aportar.
+- Quanto rendeu \*, data (hoje), categoria de entrada opcional (chips; tocar de novo tira) e descrição opcional
+  ("Rendimento — X" se vazia). A categoria já vem com a do último rendimento desta reserva
+  (`ultimaCategoriaDeRendimento`), porque se repete todo mês.
+- Prévia "Saldo da reserva após: R$ X". Grava com `registrarRendimento` e avisa "Rendimento lançado".
+- O que grava: uma entrada (`movimento` positivo) com `conta_id` na reserva, sem `conta_destino_id`. Soma no saldo
+  da reserva e não toca o caixa. Conta como receita no mês (Home, Mês, Busca), como a entrada no caixa contava no
+  jeito antigo. Só valor positivo: uma desvalorização não tem botão (dá para lançar um resgate).
+- `registrarRendimento` recusa valor zero, conta que não é reserva e reserva inativa.
+
 ### Extrato da reserva (`ReservaDetalheModal`)
 
-- Saldo atual, meta com barra e "Faltam R$ X" (ou "Sem meta definida"), "Aportado neste mês: R$ X".
-- "Aportes e resgates": os últimos 100 movimentos que tocaram a reserva em qualquer ponta, com seta verde (entrada)
-  ou vermelha (saída), descrição, data e valor.
-- Vazio: "Nenhum aporte ou resgate ainda. Use Aportar ou Resgatar no card da reserva."
+- Saldo atual, meta com barra e "Faltam R$ X" (ou "Sem meta definida"), "Aportado neste mês: R$ X" e, se houver,
+  "Rendeu neste mês: R$ X".
+- "Aportes, resgates e rendimentos": os últimos 100 movimentos que tocaram a reserva em qualquer ponta, com ícone
+  verde (entrada) ou vermelho (saída), descrição, data e valor. Cada linha é lida por `movimentoNaReserva`
+  (`src/utils/contas.ts`): aporte, resgate, rendimento (seta de alta) ou retirada (gasto pago direto com a
+  reserva). Antes, uma entrada direta na reserva aparecia como resgate.
+- Vazio: "Nada lançado ainda. Use Aportar, Resgatar ou Rendimento no card da reserva."
 
 ### Excluir ou inativar
 
@@ -112,6 +129,7 @@ Título com o nome e o subtítulo "Saldo: R$ X" (ou "Em aberto"/"Crédito"). Aç
 | `components/ContaFormModal.tsx`           | Cadastro e edição                                             |
 | `components/TransferenciaReservaModal.tsx`| Aporte e resgate                                              |
 | `components/ReservaDetalheModal.tsx`      | Saldo, meta e extrato da reserva                              |
+| `components/RendimentoReservaModal.tsx`   | Rendimento direto na reserva (tarefa 9)                       |
 
 Usa `src/components/ContaIcone.tsx` e `src/components/SeletorCor.tsx`, e as funções puras de `src/utils/contas.ts`.
 
@@ -124,6 +142,7 @@ ContasView
 ├── MenuAcoes
 ├── ContaFormModal (BottomSheet)
 ├── TransferenciaReservaModal (BottomSheet)
+├── RendimentoReservaModal (BottomSheet)
 └── ReservaDetalheModal (BottomSheet)
 ```
 
@@ -140,8 +159,10 @@ ContasView
 - `transferir(dados)`: valida valor e data e chama `registrarLancamento` com `contaId` (origem) e `contaDestinoId`
   (destino): aporte = caixa → reserva; resgate = reserva → caixa. Uma linha só, natureza `transferencia`, valor
   negativo.
-- `abrirDetalhe(reserva)`: `listMovimentosDaConta(reserva.id)` (100 mais recentes) e `totalAportadoNoMes` (soma das
-  transferências que chegaram nela no mês).
+- `abrirDetalhe(reserva)`: `listMovimentosDaConta(reserva.id)` (100 mais recentes), `totalAportadoNoMes` (soma das
+  transferências que chegaram nela no mês) e `totalRendidoNoMes` (soma das entradas lançadas direto nela).
+- `prepararRendimento(reserva)`: busca a categoria do último rendimento para o painel. `lancarRendimento(dados)`:
+  valida valor e data e chama `registrarRendimento`. As categorias de entrada vêm na mesma carga das contas.
 
 ## Models e tabelas
 
@@ -151,13 +172,16 @@ ContasView
 | `normalizarDadosConta`, `insertConta`, `updateConta`, `podeMudarTipo`, `podeRemoverConta` | `contas.ts` | `contas`  |
 | `contarTransacoesDaConta`, `inativarConta`, `reativarConta`, `deleteContaById` | `contas.ts` | `contas`, `transacoes`, `faturas` |
 | `listMovimentosDaConta`, `totalAportadoNoMes`                  | `contas.ts`      | `transacoes`               |
+| `totalRendidoNoMes`, `ultimaCategoriaDeRendimento`             | `contas.ts`      | `transacoes`               |
+| `registrarRendimento`                                          | `lancamentos.ts` | `transacoes`               |
+| `listCategoriasLancamento` (as de entrada)                     | `categoriasLancamento.ts` | `categorias_lancamento` |
 | `registrarLancamento` (transferência)                          | `lancamentos.ts` | `transacoes`               |
 
 Colunas de `contas`: `nome`, `tipo` (`caixa`/`reserva`/`cartao`), `dia_fechamento`, `dia_vencimento`, `meta_valor`,
 `saldo_inicial`, `cor` (chave da paleta ou hex antigo), `ativo`, `ordem`.
 
 Utilitários (`src/utils/contas.ts`): `valorDaConta`, `descreverConta`, `progressoDaMeta`, `corDaConta`,
-`agruparContas` e `COR_PADRAO_TIPO_CONTA`.
+`agruparContas`, `movimentoNaReserva` e `COR_PADRAO_TIPO_CONTA`.
 
 ## Validações e mensagens
 
@@ -179,7 +203,9 @@ As mensagens de regra aparecem com o título "Confira a conta".
   saldo na data, totais, proteção do caixa padrão e do tipo.
 - `src/models/transferencias.test.ts`: aporte, resgate, sinal, saldo negativo permitido, origem igual ao destino e
   destino inexistente.
-- `src/utils/contas.test.ts`: progresso da meta, valor, descrição, seções e cor.
+- `src/utils/contas.test.ts`: progresso da meta, valor, descrição, seções, cor e `movimentoNaReserva`.
+- `src/models/rendimentos.test.ts`: rendimento soma na reserva sem tocar o caixa, rendido no mês separado do
+  aportado, sugestão da categoria e as recusas.
 - `src/models/naturezaTransacao.test.ts`, bloco `garantirCaixaPadrao`.
 
 ## Observações

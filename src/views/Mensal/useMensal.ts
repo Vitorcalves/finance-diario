@@ -10,6 +10,7 @@ import { type Empresa, listEmpresas } from '../../models/empresas';
 import { materializarPlanos } from '../../models/materializacaoPlanos';
 import { listTransacoes, type Transacoes } from '../../models/transacoesModel';
 import { Locais } from '../../utils/local';
+import { avaliarLimite, avisoDoLimite, compararLimites } from '../../utils/limiteCategoria';
 import { projetarMes, type SituacaoMes } from '../../utils/projecaoMes';
 import { acumuladoMesAnterior } from './comparativo';
 import type {
@@ -18,6 +19,7 @@ import type {
   DiaDoMes,
   GastoPorCategoria,
   GastoPorLocal,
+  LimiteDaCategoria,
   ResumoMes,
 } from './types';
 
@@ -66,6 +68,11 @@ export type UseMensal = {
   gastoPorLocal: GastoPorLocal[];
   /** Gasto do mes por categoria de lancamento, do maior para o menor. */
   gastoPorCategoria: GastoPorCategoria[];
+  /**
+   * Categorias com limite mensal: o que estourou primeiro, depois o que vai
+   * estourar (o mais cedo antes) e o resto.
+   */
+  limites: LimiteDaCategoria[];
   comparativo: ComparativoMes;
   /** Acumulado do mes anterior por dia do mes exibido: a curva de fundo do grafico. */
   acumuladoAnterior: number[];
@@ -302,6 +309,31 @@ export function useMensal(): UseMensal {
       .sort((a, b) => b.gasto - a.gasto);
   }, [transacoesMes, categorias, hojeIso]);
 
+  /** Mesma projecao do resumo, feita so com os lancamentos de cada categoria. */
+  const limites = useMemo(
+    (): LimiteDaCategoria[] =>
+      categorias
+        .filter((categoria) => categoria.tipo === 'saida' && (categoria.limite_mensal ?? 0) > 0)
+        .map((categoria) => {
+          const avaliacao = avaliarLimite(
+            transacoesMes.filter((transacao) => transacao.categoria_id === categoria.id),
+            categoria.limite_mensal ?? 0,
+            { hoje: hojeIso, situacao, diasDecorridos, diasNoMes },
+          );
+
+          return {
+            ...avaliacao,
+            categoriaId: categoria.id,
+            nome: categoria.nome,
+            icone: categoria.icone,
+            cor: categoria.cor,
+            aviso: avisoDoLimite(categoria.nome, avaliacao),
+          };
+        })
+        .sort(compararLimites),
+    [categorias, transacoesMes, hojeIso, situacao, diasDecorridos, diasNoMes],
+  );
+
   const gastoPorLocal = useMemo((): GastoPorLocal[] => {
     const porLocal = new Map<number, number>();
 
@@ -406,6 +438,7 @@ export function useMensal(): UseMensal {
     resumo,
     gastoPorLocal,
     gastoPorCategoria,
+    limites,
     comparativo,
     acumuladoAnterior,
     projecaoPorDia,

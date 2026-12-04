@@ -14,11 +14,24 @@ export type CategoriaLancamento = {
   /** Chave da paleta de categorias do tema (`azul`, `verde`...). */
   cor: string;
   tipo: TipoCategoriaLancamento;
+  /**
+   * Quanto se pretende gastar por mes (tarefa 11); `null` sem limite. So vale
+   * nas categorias de saida: virar entrada apaga o limite.
+   */
+  limite_mensal?: number | null;
   ordem: number;
   created_at: string;
 };
 
-const COLUNAS = 'id, nome, icone, cor, tipo, ordem, created_at';
+const COLUNAS = 'id, nome, icone, cor, tipo, limite_mensal, ordem, created_at';
+
+/** Limite gravado: so em categoria de saida e so se positivo. */
+const limiteGravado = (
+  categoria: Pick<CategoriaLancamento, 'tipo' | 'limite_mensal'>,
+): number | null =>
+  categoria.tipo === 'saida' && categoria.limite_mensal != null && categoria.limite_mensal > 0
+    ? categoria.limite_mensal
+    : null;
 
 export const listCategoriasLancamento = async (): Promise<CategoriaLancamento[]> => {
   const db = await getConnection();
@@ -40,8 +53,9 @@ export const insertCategoriaLancamento = async (
 
   await db.runAsync(
     `
-        INSERT INTO categorias_lancamento (id, nome, icone, cor, tipo, ordem, created_at)
-        VALUES (?, ?, ?, ?, ?,
+        INSERT INTO categorias_lancamento (id, nome, icone, cor, tipo, limite_mensal, ordem,
+                                           created_at)
+        VALUES (?, ?, ?, ?, ?, ?,
                 (SELECT COALESCE(MAX(ordem), -1) + 1 FROM categorias_lancamento WHERE tipo = ?),
                 ?)
     `,
@@ -51,6 +65,7 @@ export const insertCategoriaLancamento = async (
       categoria.icone,
       categoria.cor,
       categoria.tipo,
+      limiteGravado(categoria),
       categoria.tipo,
       categoria.created_at,
     ],
@@ -58,20 +73,28 @@ export const insertCategoriaLancamento = async (
 };
 
 export const updateCategoriaLancamento = async (
-  categoria: Pick<CategoriaLancamento, 'id' | 'nome' | 'icone' | 'cor' | 'tipo'>,
+  categoria: Pick<CategoriaLancamento, 'id' | 'nome' | 'icone' | 'cor' | 'tipo' | 'limite_mensal'>,
 ): Promise<void> => {
   const db = await getConnection();
 
   await db.runAsync(
     `
         UPDATE categorias_lancamento
-        SET nome  = ?,
-            icone = ?,
-            cor   = ?,
-            tipo  = ?
+        SET nome          = ?,
+            icone         = ?,
+            cor           = ?,
+            tipo          = ?,
+            limite_mensal = ?
         WHERE id = ?
     `,
-    [categoria.nome, categoria.icone, categoria.cor, categoria.tipo, categoria.id],
+    [
+      categoria.nome,
+      categoria.icone,
+      categoria.cor,
+      categoria.tipo,
+      limiteGravado(categoria),
+      categoria.id,
+    ],
   );
 };
 

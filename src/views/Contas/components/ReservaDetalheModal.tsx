@@ -4,7 +4,12 @@ import { BottomSheet, BarraProgresso, Text } from '../../../components/ui';
 import type { ContaComSaldo } from '../../../models/contas';
 import type { Transacoes } from '../../../models/transacoesModel';
 import { fontSize, fontWeight, makeStyles, spacing, useTheme } from '../../../theme';
-import { corDaConta, progressoDaMeta } from '../../../utils/contas';
+import {
+  corDaConta,
+  movimentoNaReserva,
+  progressoDaMeta,
+  type TipoMovimentoReserva,
+} from '../../../utils/contas';
 import { formatarData, toCurrency } from '../../../utils/format';
 
 export type DetalheReserva = {
@@ -13,6 +18,8 @@ export type DetalheReserva = {
   movimentos: Transacoes[];
   /** Total aportado no mes corrente (entradas como destino). */
   aportadoNoMes: number;
+  /** Total que rendeu no mes corrente (entradas lancadas direto na reserva). */
+  rendidoNoMes: number;
   mesAtual: string;
 };
 
@@ -21,9 +28,17 @@ type ReservaDetalheModalProps = {
   onFechar: () => void;
 };
 
+const ICONE_MOVIMENTO: Record<TipoMovimentoReserva, React.ComponentProps<typeof Ionicons>['name']> =
+  {
+    aporte: 'arrow-down-circle',
+    resgate: 'arrow-up-circle',
+    rendimento: 'trending-up',
+    retirada: 'arrow-up-circle',
+  };
+
 /**
- * Detalhe da reserva: saldo, meta com progresso, total aportado no mes e o
- * extrato de aportes e resgates. So movimentacao entre contas aparece aqui.
+ * Detalhe da reserva: saldo, meta com progresso, o aportado e o rendido no
+ * mes e o extrato: aportes, resgates e rendimentos.
  */
 export default function ReservaDetalheModal({
   detalhe,
@@ -70,29 +85,34 @@ export default function ReservaDetalheModal({
             <Text style={styles.aportado}>
               {`Aportado neste mês: ${toCurrency(detalhe?.aportadoNoMes ?? 0)}`}
             </Text>
+            {detalhe && detalhe.rendidoNoMes > 0 ? (
+              <Text style={styles.aportado}>
+                {`Rendeu neste mês: ${toCurrency(detalhe.rendidoNoMes)}`}
+              </Text>
+            ) : null}
           </View>
 
-          <Text style={sharedStyles.label}>Aportes e resgates</Text>
+          <Text style={sharedStyles.label}>Aportes, resgates e rendimentos</Text>
 
           {(detalhe?.movimentos ?? []).length === 0 ? (
             <Text style={styles.vazio}>
-              Nenhum aporte ou resgate ainda. Use Aportar ou Resgatar no card da reserva.
+              Nada lançado ainda. Use Aportar, Resgatar ou Rendimento no card da reserva.
             </Text>
           ) : (
             (detalhe?.movimentos ?? []).map((movimento) => {
-              const entrada = movimento.conta_destino_id === reserva.id;
-              const valor = entrada ? -movimento.valor : movimento.valor;
+              const { tipo, efeito, rotulo } = movimentoNaReserva(movimento, reserva.id);
+              const entrada = efeito >= 0;
 
               return (
                 <View key={movimento.id} style={styles.movimento}>
                   <Ionicons
-                    name={entrada ? 'arrow-down-circle' : 'arrow-up-circle'}
+                    name={ICONE_MOVIMENTO[tipo]}
                     size={20}
                     color={entrada ? colors.success : colors.danger}
                   />
                   <View style={styles.movimentoInfo}>
                     <Text style={styles.movimentoDescricao} numberOfLines={1}>
-                      {movimento.descricao || (entrada ? 'Aporte' : 'Resgate')}
+                      {rotulo}
                     </Text>
                     <Text style={styles.movimentoData}>{formatarData(movimento.data)}</Text>
                   </View>
@@ -102,7 +122,7 @@ export default function ReservaDetalheModal({
                       { color: entrada ? colors.success : colors.danger },
                     ]}
                   >
-                    {`${entrada ? '+' : '−'}${toCurrency(Math.abs(valor))}`}
+                    {`${entrada ? '+' : '−'}${toCurrency(Math.abs(efeito))}`}
                   </Text>
                 </View>
               );

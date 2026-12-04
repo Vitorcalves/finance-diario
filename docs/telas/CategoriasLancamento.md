@@ -21,12 +21,14 @@ Não confundir com as [categorias de produto](Categorias.md), que classificam o 
 ## Funcionalidades
 
 - Duas seções, **Saídas** e **Entradas**, cada uma num cartão com as linhas da categoria: ícone na cor dela, nome e a
-  lixeira. Tocar na linha abre a edição.
+  lixeira. Tocar na linha abre a edição. Categoria com limite mostra "Limite de R$ X por mês" embaixo do nome.
 - "+" do header (ou "Criar categoria" no estado vazio) abre o painel de nova categoria.
 - **Painel** (`CategoriaLancamentoForm`, "Nova categoria" / "Editar categoria"):
   - Prévia no topo: o ícone na cor escolhida e o nome digitado.
   - **Nome \*** (placeholder "Ex.: Pet").
   - **Tipo:** Saída ou Entrada.
+  - **Limite mensal (opcional):** só nas saídas; vazio é sem limite. A tela [Mês](Mensal.md) compara o gasto da
+    categoria com ele e avisa quando, no ritmo atual, vai estourar.
   - **Cor:** grade com a paleta do app (`SeletorCor`): azul, laranja, aqua, amarelo, magenta, verde, violeta,
     vermelho e cinza. As oito primeiras são validadas para daltonismo nos dois temas; cinza é o neutro de "Outros".
   - **Ícone:** grade com 30 ícones (carrinho, restaurante, carro, ônibus, avião, casa, luz, água, wi-fi, saúde, pet,
@@ -41,7 +43,7 @@ Não confundir com as [categorias de produto](Categorias.md), que classificam o 
 |-------------------------------------------|--------------------------------------------------------|
 | `index.tsx`                               | Seções Saídas/Entradas, abrir painel e excluir         |
 | `useCategoriasLancamento.ts`              | Carga, salvar (criar ou editar) e excluir              |
-| `components/CategoriaLancamentoForm.tsx`  | Painel com prévia, nome, tipo, cor e ícone             |
+| `components/CategoriaLancamentoForm.tsx`  | Painel com prévia, nome, tipo, limite, cor e ícone     |
 
 Usa `src/components/CategoriaIcone.tsx` (círculo com o ícone sobre um fundo claro da cor) e
 `src/components/SeletorCor.tsx`.
@@ -58,7 +60,7 @@ CategoriasLancamentoView
 ## Lógica (`useCategoriasLancamento`)
 
 - A cada foco: `listCategoriasLancamento()` (ordem: tipo — saídas antes das entradas —, `ordem` e nome).
-- `salvar(dados, editando)`: recusa nome vazio; edita com `updateCategoriaLancamento` (nome, ícone, cor e tipo) ou
+- `salvar(dados, editando)`: recusa nome vazio; edita com `updateCategoriaLancamento` (nome, ícone, cor, tipo e limite) ou
   cria com `insertCategoriaLancamento` (id novo; a `ordem` é a próxima do mesmo tipo, então a nova entra no fim da
   seção).
 - `excluir`: confirmação e `deleteCategoriaLancamento`.
@@ -69,8 +71,10 @@ CategoriasLancamentoView
 |------------------------------------------------------------|----------------------------|-------------------------|
 | `listCategoriasLancamento`, `insertCategoriaLancamento`, `updateCategoriaLancamento`, `deleteCategoriaLancamento` | `categoriasLancamento.ts` | `categorias_lancamento` (migration 008) |
 
-- Colunas: `id`, `nome`, `icone` (nome do Ionicons), `cor` (chave da paleta), `tipo` (`saida`/`entrada`), `ordem`,
-  `created_at`.
+- Colunas: `id`, `nome`, `icone` (nome do Ionicons), `cor` (chave da paleta), `tipo` (`saida`/`entrada`),
+  `limite_mensal` (migration 022; `NULL` sem limite), `ordem`, `created_at`.
+- O model só grava `limite_mensal` em categoria de saída e com valor positivo: zero tira o limite e virar entrada o
+  apaga.
 - **Categorias padrão** (migration 008, ids fixos para o backup restaurado em outro aparelho apontar para as mesmas):
   Mercado, Restaurantes e delivery, Transporte, Moradia, Contas da casa, Saúde, Lazer, Educação, Assinaturas, Compras,
   Outros (saídas); Salário, Renda extra, Outras entradas (entradas). São recriadas se faltarem ao importar um backup
@@ -94,7 +98,7 @@ CategoriasLancamentoView
 ## Testes
 
 `src/models/categoriasLancamento.test.ts`: categorias padrão, ordem do tipo, exclusão sem apagar lançamentos,
-categoria no plano inteiro e a sugestão por empresa.
+categoria no plano inteiro, a sugestão por empresa e o limite mensal (grava, troca, tira e some ao virar entrada).
 
 ## Observações
 

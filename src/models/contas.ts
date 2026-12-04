@@ -214,6 +214,51 @@ export const totalAportadoNoMes = async (contaId: string, mesRef: string): Promi
   return row?.total ?? 0;
 };
 
+/**
+ * Total que a reserva rendeu no mes: as entradas lancadas direto nela
+ * (`movimento` positivo com `conta_id` na reserva; ver `registrarRendimento`).
+ */
+export const totalRendidoNoMes = async (contaId: string, mesRef: string): Promise<number> => {
+  const db = await getConnection();
+
+  const row = await db.getFirstAsync<{ total: number | null }>(
+    `
+        SELECT SUM(valor) AS total
+        FROM transacoes
+        WHERE natureza = 'movimento'
+          AND conta_id = ?
+          AND valor > 0
+          AND strftime('%Y-%m', data) = ?
+    `,
+    [contaId, mesRef],
+  );
+
+  return row?.total ?? 0;
+};
+
+/**
+ * Categoria do ultimo rendimento lancado na reserva, para o proximo ja vir
+ * com ela: o rendimento se repete todo mes, quase sempre na mesma categoria.
+ */
+export const ultimaCategoriaDeRendimento = async (contaId: string): Promise<string | null> => {
+  const db = await getConnection();
+
+  const row = await db.getFirstAsync<{ categoria_id: string | null }>(
+    `
+        SELECT categoria_id
+        FROM transacoes
+        WHERE natureza = 'movimento'
+          AND conta_id = ?
+          AND valor > 0
+        ORDER BY data DESC, created_at DESC
+        LIMIT 1
+    `,
+    [contaId],
+  );
+
+  return row?.categoria_id ?? null;
+};
+
 export type TotaisPorTipo = {
   /** Soma dos saldos das contas caixa ativas. */
   caixaDisponivel: number;

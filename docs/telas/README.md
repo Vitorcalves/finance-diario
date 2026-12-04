@@ -143,6 +143,7 @@ validada uma vez na abertura (`getConnection`).
 | 019 | `empresas_categorias_lancamento` (categorias de lançamento de cada empresa)                        |
 | 020 | `deleted_at` em `produtos`, `produto_variantes`, `marcas`, `categorias` e `empresas` (exclusão lógica) |
 | 021 | `transacoes.chave_nfce` (com índice) e `nfce_itens_variantes` (de-para dos itens da nota fiscal por empresa) |
+| 022 | `categorias_lancamento.limite_mensal` (limite de gasto por mês da categoria)                     |
 
 Migration publicada não muda: correções entram numa migration nova. O "Recriar banco" desfaz todas (cada `down`) e
 aplica de novo.

@@ -14,6 +14,8 @@ type ContaCardProps = {
   onAportar?: () => void;
   /** So reserva ativa: resgate rapido (reserva -> caixa). */
   onResgatar?: () => void;
+  /** So reserva ativa: rendimento do mes direto na reserva. */
+  onRendimento?: () => void;
   /** So cartao ativo: abre a tela de faturas. */
   onVerFaturas?: () => void;
 };
@@ -29,6 +31,7 @@ export default function ContaCard({
   onAbrirAcoes,
   onAportar,
   onResgatar,
+  onRendimento,
   onVerFaturas,
 }: ContaCardProps): React.ReactNode {
   const { colors, corCategoria, sharedStyles } = useTheme();
@@ -37,7 +40,7 @@ export default function ContaCard({
   const descricao = descreverConta(conta);
   const { rotulo, valor, negativo } = valorDaConta(conta);
   const progresso = progressoDaMeta(conta);
-  const temAcoes = Boolean(onAportar || onResgatar || onVerFaturas);
+  const temAcoes = Boolean(onAportar || onResgatar || onRendimento || onVerFaturas);
 
   return (
     <View style={[sharedStyles.card, !ativa && styles.cardInativo]}>
@@ -107,6 +110,16 @@ export default function ContaCard({
               size="sm"
               flex
               onPress={onResgatar}
+            />
+          ) : null}
+          {onRendimento ? (
+            <Button
+              label="Rendeu"
+              icon="trending-up"
+              variant="secondary"
+              size="sm"
+              flex
+              onPress={onRendimento}
             />
           ) : null}
           {onVerFaturas ? (

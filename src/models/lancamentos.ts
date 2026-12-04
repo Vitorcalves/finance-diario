@@ -216,3 +216,51 @@ export const registrarLancamento = async (dados: DadosLancamento, local: number)
       }
     }
   });
+
+/** Rendimento de uma reserva (juros, dividendos do mes), como o usuario digitou. */
+export type DadosRendimento = {
+  reservaId: string;
+  /** Positivo: quanto a reserva rendeu. */
+  valor: number;
+  /** YYYY-MM-DD. */
+  data: string;
+  descricao: string;
+  /** Categoria de entrada (Renda extra...); `null` deixa sem categoria. */
+  categoriaId: string | null;
+};
+
+/**
+ * Lanca o rendimento direto na reserva (tarefa 9): uma entrada (`movimento`
+ * positivo) com `conta_id` na reserva. Antes era preciso dar entrada no caixa
+ * e transferir para a reserva; o efeito no mes e o mesmo (conta como receita,
+ * como a entrada no caixa contava), mas o caixa nao passa por um saldo que
+ * nunca existiu.
+ */
+export const registrarRendimento = async (dados: DadosRendimento, local: number): Promise<void> => {
+  if (!(dados.valor > 0)) {
+    throw new Error('O rendimento precisa de um valor maior que zero.');
+  }
+
+  const reserva = await getContaById(dados.reservaId);
+
+  if (!reserva || reserva.tipo !== 'reserva') {
+    throw new Error('Rendimento só pode ser lançado numa reserva.');
+  }
+
+  if (!reserva.ativo) {
+    throw new Error('Esta reserva está inativa.');
+  }
+
+  await registrarLancamento(
+    {
+      descricao: dados.descricao.trim() || `Rendimento — ${reserva.nome}`,
+      data: dados.data,
+      empresaId: null,
+      categoriaId: dados.categoriaId,
+      valor: Math.abs(dados.valor),
+      itens: [],
+      contaId: reserva.id,
+    },
+    local,
+  );
+};

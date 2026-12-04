@@ -2,12 +2,19 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import dayjs from 'dayjs';
+import { useToast } from '../../components/ui';
 import { type Empresa, listEmpresas } from '../../models/empresas';
 import { ativosPrimeiro, estaAtivo } from '../../models/exclusaoLogica';
-import { type HistoricoPreco, listHistoricoPreco } from '../../models/historicoPreco';
+import {
+  deleteHistoricoPrecoById,
+  type HistoricoPreco,
+  insertHistoricoPreco,
+  listHistoricoPreco,
+} from '../../models/historicoPreco';
 import { listMarcas, type Marca } from '../../models/marcas';
 import { listProdutos, type Produto } from '../../models/produtos';
 import { listProdutoVariantes, type ProdutoVariantes } from '../../models/produtoVariantes';
+import { toCurrency } from '../../utils/format';
 import { precoPorUnidadePrimaria, rotuloVariantePorId } from '../../utils/variantes';
 import { definirBaseComparacao, normalizarGrupo, valorComparavel } from './normalizacao';
 import type { Agrupamento, BaseComparacao, GrupoPreco, Ordenacao, RegistroPreco } from './types';
@@ -39,10 +46,13 @@ export type UseHistoricoPrecos = {
   alternarExpandido: (chave: string) => void;
   nomeEmpresa: (id: string | null) => string;
   rotuloVariante: (varianteId: string) => string;
+  /** Apaga um preco digitado errado e oferece "Desfazer" no aviso. */
+  excluirRegistro: (registro: HistoricoPreco) => void;
 };
 
 /** Carrega o historico e agrupa os precos conforme os filtros da tela. */
 export function useHistoricoPrecos(): UseHistoricoPrecos {
+  const toast = useToast();
   const [historico, setHistorico] = useState<HistoricoPreco[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [variantes, setVariantes] = useState<ProdutoVariantes[]>([]);
@@ -271,6 +281,41 @@ export function useHistoricoPrecos(): UseHistoricoPrecos {
     [variantes, agrupamento],
   );
 
+  /**
+   * Apaga na hora, sem perguntar antes (como os lancamentos), e tira o
+   * registro da lista sem recarregar a tela. O "Desfazer" grava de novo o
+   * mesmo registro (mesmo id e datas): Analise de precos e Inflacao pessoal
+   * voltam a ser como eram.
+   */
+  const excluirRegistro = useCallback(
+    (registro: HistoricoPreco): void => {
+      const restaurar = async (): Promise<void> => {
+        try {
+          await insertHistoricoPreco(registro);
+          setHistorico((atuais) =>
+            atuais.some((item) => item.id === registro.id) ? atuais : [registro, ...atuais],
+          );
+        } catch (error: unknown) {
+          console.error('Erro ao restaurar o preco do historico:', error);
+          Alert.alert('Erro', 'Não foi possível restaurar o preço.');
+        }
+      };
+
+      deleteHistoricoPrecoById(registro.id)
+        .then(() => {
+          setHistorico((atuais) => atuais.filter((item) => item.id !== registro.id));
+          toast.mostrar(`Preço de ${toCurrency(registro.preco)} apagado`, {
+            acao: { rotulo: 'Desfazer', onPress: (): void => void restaurar() },
+          });
+        })
+        .catch((error: unknown) => {
+          console.error('Erro ao apagar o preco do historico:', error);
+          Alert.alert('Erro', 'Não foi possível apagar o preço.');
+        });
+    },
+    [toast],
+  );
+
   return {
     loading,
     produtos: produtosDoFiltro,
@@ -291,5 +336,6 @@ export function useHistoricoPrecos(): UseHistoricoPrecos {
     alternarExpandido,
     nomeEmpresa,
     rotuloVariante,
+    excluirRegistro,
   };
 }

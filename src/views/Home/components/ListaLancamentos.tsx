@@ -17,6 +17,7 @@ import type { TransacaoExcluida, Transacoes } from '../../../models/transacoesMo
 import { makeStyles, radius, spacing, useTheme } from '../../../theme';
 import type { GrupoDia } from '../../../utils/agruparPorDia';
 import CabecalhoDia from './CabecalhoDia';
+import NotaFiscalSheet from './NotaFiscalSheet';
 import TagsLancamentoSheet from './TagsLancamentoSheet';
 import TransacaoItem from './TransacaoItem';
 
@@ -50,8 +51,9 @@ type ListaLancamentosProps<T extends Transacoes> = {
 /**
  * Lancamentos agrupados por dia. Arrastar a linha para o lado mostra
  * "Categoria" (trocar a categoria), "Tags" (marcar o evento, so em gasto e
- * receita) e "Excluir" (apaga e oferece "Desfazer"). Usada na Home e na busca
- * de lancamentos.
+ * receita) e "Excluir" (apaga e oferece "Desfazer"). O lancamento lido do QR
+ * Code tem o botao "Nota", que abre os detalhes da nota fiscal. Usada na Home e
+ * na busca de lancamentos.
  */
 export default function ListaLancamentos<T extends Transacoes>({
   secoes,
@@ -83,6 +85,9 @@ export default function ListaLancamentos<T extends Transacoes>({
   const [painelTagsAberto, setPainelTagsAberto] = useState(false);
   /** Nova chave a cada abertura: o painel nasce com as tags do lancamento escolhido. */
   const [painelTagsKey, setPainelTagsKey] = useState(0);
+  /** Lancamento cuja nota fiscal esta aberta; continua preenchido durante a saida do painel. */
+  const [comNota, setComNota] = useState<T | null>(null);
+  const [painelNotaAberto, setPainelNotaAberto] = useState(false);
 
   const tagsPorId = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags]);
 
@@ -238,6 +243,10 @@ export default function ListaLancamentos<T extends Transacoes>({
           empresa={nomeEmpresa(item.empresa_id)}
           categoria={categoriaPorId(item.categoria_id)}
           tags={tagsDe(item.id)}
+          onVerNotaFiscal={(): void => {
+            setComNota(item);
+            setPainelNotaAberto(true);
+          }}
         />
         {!ultimo && <View style={styles.separador} />}
       </SwipeableRow>
@@ -291,6 +300,14 @@ export default function ListaLancamentos<T extends Transacoes>({
         onSalvar={salvarTags}
         onCriarTag={criarTag}
         onFechar={(): void => setPainelTagsAberto(false)}
+      />
+
+      <NotaFiscalSheet
+        visivel={painelNotaAberto}
+        transacao={comNota}
+        itens={comNota ? (itensPorTransacao.get(comNota.id) ?? []) : []}
+        empresa={nomeEmpresa(comNota?.empresa_id)}
+        onFechar={(): void => setPainelNotaAberto(false)}
       />
     </>
   );

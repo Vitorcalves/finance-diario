@@ -130,6 +130,8 @@ dados da nota.
     (verde nas entradas).
   - Com itens, tocar na linha abre a lista "2× Arroz 5kg  R$ 43,90" (com animação). A compra parcelada mostra os itens
     na 1ª parcela.
+  - Lançamento lido do QR Code do cupom (com `chave_nfce`) ganha o botão **Nota** (ícone de recibo, contornado) antes
+    da linha "categoria · empresa". Ele abre o painel da nota fiscal (`NotaFiscalSheet`, abaixo).
 - Arrastar a linha para a esquerda (`SwipeableRow`) mostra três ações:
   - **Categoria:** painel (`OpcoesSheet`) com as categorias do tipo do lançamento (saída ou entrada) e "Sem categoria".
   - **Tags:** só em gasto e entrada (natureza `movimento` ou `compra_cartao`); abre o `TagsLancamentoSheet`.
@@ -150,6 +152,12 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
 - **Valor:** campo grande com centavos (`BrazilianIntegerInput`, 2 casas), em vermelho na saída e verde na entrada.
   Com itens, o campo vira "Soma de N itens" e o valor passa a ser a soma deles: cada linha arredondada ao centavo,
   como no cupom (0,750 kg x R$ 8,90 dá R$ 6,68), somada em centavos.
+- **Conta no valor (F5):** sem itens, botões + − × ÷ embaixo do campo fazem a conta sem sair para a calculadora
+  ("35,00 + 12,50", "120,00 ÷ 4"). Somar e subtrair recebem reais; multiplicar e dividir recebem um fator inteiro
+  (o campo troca para número sem casas). O rótulo mostra a conta ("35,00 + 12,50 ×") e embaixo aparece o resultado;
+  "=" troca a conta pelo resultado e "C" limpa. Multiplicar e dividir vêm antes de somar e subtrair, cada parcela
+  arredondada ao centavo. Lançar com a conta aberta usa o resultado. Componente `ValorComConta`, estado em
+  `useContaNoValor` e regra pura em `src/utils/contaNoValor.ts`; o `BrazilianIntegerInput` não mudou.
 - **Conta:** chips com as contas caixa e cartão ativas; o padrão é a primeira caixa. Num cartão, a etiqueta mostra
   "Cai na fatura de DD/MM (vence DD/MM)", recalculada ao mudar a data; parcelado, "1ª parcela cai na fatura de ...".
 - **Transferência:** troca a conta por "De (origem)" e "Para (destino)"; o destino não lista a origem. Some categoria,
@@ -206,6 +214,19 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
   às primeiras parcelas.
 - Vencimento da 1ª parcela: ao ligar a chave, começa na data da compra.
 
+### Nota fiscal do lançamento (`NotaFiscalSheet`)
+
+- Título "Nota fiscal (NFC-e)" (ou "(NF-e)") e a empresa como subtítulo.
+- Total do lançamento e "Compra de DD/MM/AAAA".
+- Quadro com Emitente (a empresa do lançamento), CNPJ, Número e série, e Emissão (mês por extenso, UF e
+  "contingência" quando a nota foi emitida off-line). Esses dados saem da própria chave de acesso
+  (`detalharChaveNfce`, em `src/utils/detalhesNotaFiscal.ts`); o app não guarda a página da SEFAZ.
+- Os itens do lançamento ("2× LEITE INTEGRAL 1L  R$ 8,98"). Se a soma não bate com o total, avisa "Soma dos itens:
+  R$ X (o total tem desconto ou acréscimo).". Lançado com "Lançar sem os itens": "Lançada sem os itens da nota.".
+- A chave de acesso em blocos de 4 (selecionável) e a dica de consultá-la no portal da SEFAZ.
+- Rodapé: **Fechar** e **Compartilhar chave** (menu de compartilhar do Android, que também copia).
+- Chave que não se lê (dígito errado) mostra só a chave crua, sem o quadro de CNPJ e número.
+
 ### Tags do lançamento (`TagsLancamentoSheet`)
 
 - Lista de caixas de marcar com todas as tags (nome e anotação). Várias podem ser marcadas.
@@ -227,7 +248,8 @@ Painel inferior (`BottomSheet`) "Novo lançamento", aberto pelo botão flutuante
 | `components/AtalhosRapidos.tsx`         | Linha de atalhos                                                               |
 | `components/ListaLancamentos.tsx`       | Lista por dia com as ações de deslizar; reutilizada pela Busca                 |
 | `components/CabecalhoDia.tsx`           | Título e total de cada dia                                                     |
-| `components/TransacaoItem.tsx`          | Linha do lançamento, com os itens expansíveis                                  |
+| `components/TransacaoItem.tsx`          | Linha do lançamento, com os itens expansíveis e o botão da nota fiscal         |
+| `components/NotaFiscalSheet.tsx`        | Painel com os detalhes da nota fiscal de um lançamento lido do QR Code         |
 | `components/NovoLancamentoForm.tsx`     | Formulário de lançamento; reutilizado pela Lista de compras e pelas Notas      |
 | `components/LancamentoItemForm.tsx`     | Mini formulário de um item                                                     |
 | `components/LancamentoItemCard.tsx`     | Item já adicionado, com editar e remover                                       |
@@ -244,7 +266,8 @@ HomeView
 │   ├── cabeçalho: ResumoTotais + AtalhosRapidos + título "Lançamentos"
 │   ├── SectionList → CabecalhoDia + SwipeableRow → TransacaoItem
 │   ├── OpcoesSheet (categoria)
-│   └── TagsLancamentoSheet
+│   ├── TagsLancamentoSheet
+│   └── NotaFiscalSheet
 ├── Fab (+)
 ├── NovoLancamentoForm (BottomSheet, key trocada a cada cupom)
 │   ├── cartão do cupom fiscal (avisos), SegmentedControl, BrazilianIntegerInput, ChipSelector (conta), SeletorCategoria
@@ -394,6 +417,8 @@ Utilitários: `projetarMes` (`utils/projecaoMes.ts`), `agruparPorDia`, `agruparI
 | Sem descrição (e sem item para emprestar)     | "Informe a descrição do lançamento."                      |
 | Data inválida                                 | "Informe uma data válida."                                |
 | Valor zero e sem itens                        | "Informe o valor ou adicione ao menos um item."           |
+| Conta no valor dividindo por zero             | "Não dá para dividir por zero."                           |
+| Conta no valor com resultado zero ou negativo | "A conta deu R$ X. O valor precisa ser maior que zero."   |
 | Parcelado com menos de 2 parcelas             | "Uma compra parcelada precisa de ao menos 2 parcelas."    |
 | 1ª parcela com data inválida                  | "Informe uma data válida para a 1ª parcela."              |
 | Falha ao gravar                               | "Não foi possível salvar o lançamento. Nada foi gravado." |
@@ -429,6 +454,8 @@ o painel. No painel de tags o título é "Confira a tag".
 - `src/models/tags.test.ts`, `src/models/transferencias.test.ts`, `src/models/naturezaTransacao.test.ts`,
   `src/models/contas.test.ts` e `src/models/categoriasLancamento.test.ts`.
 - `src/utils/projecaoMes.test.ts`, `parcelas.test.ts`, `cartao.test.ts` e `format.test.ts`.
+- Nota do lançamento: `src/utils/detalhesNotaFiscal.test.ts` (CNPJ, número, série, mês, UF, contingência, NF-e e
+  chave inválida).
 - Cupom fiscal: `src/utils/chaveNfce.test.ts` (dígito verificador, QR Code das versões 2 e 3, contingência, outro
   estado, CNPJ com letras, texto que não é nota, filtro de navegação), `src/utils/paginaNfceMg.test.ts` (a página real
   de `tests/fixtures/nfce/` e variações dela: desconto, troco, dois pagamentos, soma que não fecha, item ilegível,

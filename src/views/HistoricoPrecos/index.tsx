@@ -43,6 +43,7 @@ export default function HistoricoPrecosView(): React.ReactNode {
     alternarExpandido,
     nomeEmpresa,
     rotuloVariante,
+    excluirRegistro,
   } = useHistoricoPrecos();
 
   return (
@@ -95,6 +96,7 @@ export default function HistoricoPrecosView(): React.ReactNode {
                   baseComparacao={baseComparacao}
                   nomeEmpresa={nomeEmpresa}
                   rotuloVariante={rotuloVariante}
+                  onExcluirRegistro={excluirRegistro}
                 />
               ))
             )}

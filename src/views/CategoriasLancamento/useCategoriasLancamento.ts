@@ -17,6 +17,8 @@ export type DadosCategoriaLancamento = {
   icone: string;
   cor: string;
   tipo: TipoCategoriaLancamento;
+  /** Limite de gasto por mes; `null` sem limite (so vale em saida). */
+  limite_mensal: number | null;
 };
 
 export type UseCategoriasLancamento = {

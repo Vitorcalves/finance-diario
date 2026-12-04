@@ -96,6 +96,8 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
   "Empresa da nota" deixa apontar a loja já cadastrada, que passa a ter o CNPJ, ou cadastrar uma nova) → formulário
   de lançamento preenchido com data, itens (desconto rateado), categoria e valor, para conferir. "Lançar sem os itens"
   abre o formulário só com o que o QR Code dá. Só notas de MG.
+- Lançamento lido do QR Code do cupom tem o botão "Nota", que abre os detalhes da nota fiscal (emitente, CNPJ,
+  número e série, itens e a chave de acesso, que dá para compartilhar).
 - Lançamentos agrupados por dia; deslizar o item define a categoria, marca tags de evento (só em gasto e entrada) ou
   exclui (com desfazer). As tags aparecem como etiquetas abaixo da descrição.
 - Botão flutuante (+) abre `NovoLancamentoForm`, com tags de evento (criadas na hora, se preciso), itens de produto e
@@ -136,6 +138,8 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
 
 - Seletor de mês; arrastar para o lado troca de mês; botão para voltar ao mês atual.
 - Resumo com comparativo ao mês anterior e projeção.
+- Limites por categoria (quando alguma tem limite): gasto contra o limite, projeção e o aviso "No ritmo atual,
+  Mercado estoura dia 22.".
 - Gráficos: acumulado (com projeção e, ao fundo, a curva do mês anterior para comparar o ritmo dia a dia), diário
   (tocar no dia mostra o detalhe), por categoria e por local.
 
@@ -168,6 +172,7 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
 
 - Destaca o grupo com menor preço atual; filtro por código de barras lido.
 - Mostra também o histórico de produto, variante e mercado excluídos, com o nome de sempre.
+- Apaga um preço digitado errado: arrastar o registro para o lado e "Apagar", com "Desfazer" no aviso.
 
 **Inflação pessoal** — quanto a cesta de compras de verdade subiu mês a mês.
 
@@ -194,7 +199,8 @@ pilha (dá para deixar uma análise aberta e consultar outra aba); tocar de novo
 - Sistema: Integração. Zona de perigo: recriar o banco (com confirmação, guarda um backup automático e apaga tudo; se o
   backup falhar, nada é apagado).
 
-**Categorias de lançamento** — categorias como Mercado e Transporte, em grupos; toque para editar.
+**Categorias de lançamento** — categorias como Mercado e Transporte, em grupos; toque para editar. Cada saída pode
+ter um limite mensal, que a aba Mês acompanha.
 
 **Categorias de produto** e **Marcas** — cadastros simples: lista de cartões, botão + no header e modal de
 formulário.
@@ -222,6 +228,7 @@ formulário.
 **Contas** — resumo (saldo, reservas, aberto nos cartões) e uma seção por tipo: caixas, reservas, cartões, inativas.
 
 - Aportar/resgatar em reservas (transferência entre contas) e extrato da reserva.
+- "Rendeu": lança o rendimento do mês direto na reserva, sem passar pelo caixa; o extrato mostra "Rendeu neste mês".
 - Conta com lançamentos é inativada em vez de excluída; o caixa padrão nunca sai.
 
 **Faturas** — ciclos do cartão com status, vencimento e total; pagar escolhe a conta pagante.

@@ -22,6 +22,7 @@ import {
   spacing,
   useTheme,
 } from '../../theme';
+import { toCurrency } from '../../utils/format';
 import CategoriaLancamentoForm from './components/CategoriaLancamentoForm';
 import { useCategoriasLancamento } from './useCategoriasLancamento';
 
@@ -58,9 +59,16 @@ export default function CategoriasLancamentoView(): React.ReactNode {
                 accessibilityLabel={`Editar ${categoria.nome}`}
               >
                 <CategoriaIcone icone={categoria.icone} cor={categoria.cor} />
-                <Text style={styles.nome} numberOfLines={1}>
-                  {categoria.nome}
-                </Text>
+                <View style={styles.textos}>
+                  <Text style={styles.nome} numberOfLines={1}>
+                    {categoria.nome}
+                  </Text>
+                  {categoria.limite_mensal != null && (
+                    <Text style={styles.limite} numberOfLines={1}>
+                      Limite de {toCurrency(categoria.limite_mensal)} por mês
+                    </Text>
+                  )}
+                </View>
                 <IconButton
                   icon="trash-outline"
                   variant="danger"
@@ -148,8 +156,15 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.surface,
   },
-  nome: {
+  textos: {
     flex: 1,
+    gap: 2,
+  },
+  limite: {
+    fontSize: fontSize.caption,
+    color: colors.textMuted,
+  },
+  nome: {
     fontSize: fontSize.input,
     fontWeight: fontWeight.medium,
     color: colors.textStrong,

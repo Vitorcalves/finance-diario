@@ -10,8 +10,9 @@ import {
   useTheme,
 } from '../../../theme';
 import { formatarData, toCurrency, toCurrencyPorUnidade, toPercent } from '../../../utils/format';
+import type { HistoricoPreco } from '../../../models/historicoPreco';
 import type { Agrupamento, BaseComparacao, GrupoPreco } from '../types';
-import { Text } from '../../../components/ui';
+import { SwipeableRow, Text } from '../../../components/ui';
 
 type GrupoPrecoCardProps = {
   grupo: GrupoPreco;
@@ -23,6 +24,8 @@ type GrupoPrecoCardProps = {
   baseComparacao: BaseComparacao;
   nomeEmpresa: (id: string | null) => string;
   rotuloVariante: (varianteId: string) => string;
+  /** Apaga um registro (arrastando a linha para o lado). */
+  onExcluirRegistro: (registro: HistoricoPreco) => void;
 };
 
 /** Cartao de um grupo de precos, com metricas e o historico expansivel. */
@@ -35,6 +38,7 @@ export default function GrupoPrecoCard({
   baseComparacao,
   nomeEmpresa,
   rotuloVariante,
+  onExcluirRegistro,
 }: GrupoPrecoCardProps): React.ReactNode {
   const { colors, sharedStyles } = useTheme();
   const styles = useStyles();
@@ -183,31 +187,44 @@ export default function GrupoPrecoCard({
 
       {expandido && (
         <View style={styles.registrosLista}>
+          <Text style={styles.aviso}>Arraste um registro para o lado para apagar.</Text>
           {grupo.registros.map(({ registro, unitario }) => (
-            <View key={registro.id} style={styles.registroRow}>
-              <View style={styles.registroInfo}>
-                <Text style={styles.registroData}>{formatarData(registro.data)}</Text>
-                <Text style={styles.registroEmpresa} numberOfLines={1}>
-                  {nomeEmpresa(registro.empresa_id)}
-                  {agrupamento === 'produto' ? ` • ${rotuloVariante(registro.variante_id)}` : ''}
-                </Text>
-              </View>
-              <View style={styles.registroValores}>
-                <Text
-                  style={[
-                    styles.registroPreco,
-                    registro.preco === grupo.menor && sharedStyles.positive,
-                  ]}
-                >
-                  {toCurrency(registro.preco)}
-                </Text>
-                {unitario !== null && (
-                  <Text style={styles.registroUnitario}>
-                    {toCurrencyPorUnidade(unitario.valor, unitario.sigla)}
+            <SwipeableRow
+              key={registro.id}
+              acoes={[
+                {
+                  rotulo: 'Apagar',
+                  icone: 'trash-outline',
+                  tipo: 'danger',
+                  onPress: (): void => onExcluirRegistro(registro),
+                },
+              ]}
+            >
+              <View style={[styles.registroRow, melhor ? styles.fundoDestaque : styles.fundoComum]}>
+                <View style={styles.registroInfo}>
+                  <Text style={styles.registroData}>{formatarData(registro.data)}</Text>
+                  <Text style={styles.registroEmpresa} numberOfLines={1}>
+                    {nomeEmpresa(registro.empresa_id)}
+                    {agrupamento === 'produto' ? ` • ${rotuloVariante(registro.variante_id)}` : ''}
                   </Text>
-                )}
+                </View>
+                <View style={styles.registroValores}>
+                  <Text
+                    style={[
+                      styles.registroPreco,
+                      registro.preco === grupo.menor && sharedStyles.positive,
+                    ]}
+                  >
+                    {toCurrency(registro.preco)}
+                  </Text>
+                  {unitario !== null && (
+                    <Text style={styles.registroUnitario}>
+                      {toCurrencyPorUnidade(unitario.valor, unitario.sigla)}
+                    </Text>
+                  )}
+                </View>
               </View>
-            </View>
+            </SwipeableRow>
           ))}
         </View>
       )}
@@ -292,10 +309,18 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.sm,
   },
   registroRow: {
+    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  /** A frente da linha arrastavel cobre o fundo do cartao: repete a cor dele. */
+  fundoComum: {
+    backgroundColor: colors.surface,
+  },
+  fundoDestaque: {
+    backgroundColor: colors.primarySoft,
   },
   registroInfo: {
     flex: 1,

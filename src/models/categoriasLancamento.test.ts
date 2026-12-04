@@ -7,6 +7,7 @@ import {
   insertCategoriaLancamento,
   listCategoriasLancamento,
   ultimaCategoriaPorEmpresa,
+  updateCategoriaLancamento,
 } from './categoriasLancamento';
 import { insertEmpresa } from './empresas';
 import { insertItemTransacao } from './itensTransacao';
@@ -111,6 +112,63 @@ describe('categorias de lancamento', () => {
     });
 
     assert.equal((await ultimaCategoriaPorEmpresa()).get('posto'), 'transporte');
+  });
+});
+
+describe('limite mensal da categoria', () => {
+  const limiteDe = async (id: string): Promise<number | null | undefined> =>
+    (await listCategoriasLancamento()).find((categoria) => categoria.id === id)?.limite_mensal;
+
+  test('as categorias padrao nascem sem limite', async () => {
+    assert.equal(await limiteDe('mercado'), null);
+  });
+
+  test('grava, troca e tira o limite de uma saida', async () => {
+    await insertCategoriaLancamento({
+      id: 'pet',
+      nome: 'Pet',
+      icone: 'paw-outline',
+      cor: 'verde',
+      tipo: 'saida',
+      limite_mensal: 300,
+      created_at: AGORA,
+    });
+    assert.equal(await limiteDe('pet'), 300);
+
+    const pet = {
+      id: 'pet',
+      nome: 'Pet',
+      icone: 'paw-outline',
+      cor: 'verde',
+      tipo: 'saida' as const,
+    };
+    await updateCategoriaLancamento({ ...pet, limite_mensal: 450.5 });
+    assert.equal(await limiteDe('pet'), 450.5);
+
+    await updateCategoriaLancamento({ ...pet, limite_mensal: 0 });
+    assert.equal(await limiteDe('pet'), null);
+  });
+
+  test('categoria de entrada nao guarda limite, nem ao virar entrada', async () => {
+    await updateCategoriaLancamento({
+      id: 'mercado',
+      nome: 'Mercado',
+      icone: 'cart-outline',
+      cor: 'verde',
+      tipo: 'saida',
+      limite_mensal: 800,
+    });
+    assert.equal(await limiteDe('mercado'), 800);
+
+    await updateCategoriaLancamento({
+      id: 'mercado',
+      nome: 'Mercado',
+      icone: 'cart-outline',
+      cor: 'verde',
+      tipo: 'entrada',
+      limite_mensal: 800,
+    });
+    assert.equal(await limiteDe('mercado'), null);
   });
 });
 

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
+import BrazilianIntegerInput from '../../../components/BrazilianIntegerInput';
 import CategoriaIcone from '../../../components/CategoriaIcone';
 import SeletorCor from '../../../components/SeletorCor';
 import {
@@ -16,7 +17,7 @@ import type {
   CategoriaLancamento,
   TipoCategoriaLancamento,
 } from '../../../models/categoriasLancamento';
-import { iconSize, makeStyles, radius, spacing, useTheme } from '../../../theme';
+import { fontSize, iconSize, makeStyles, radius, spacing, useTheme } from '../../../theme';
 import { vibrarSelecao } from '../../../utils/haptics';
 import type { DadosCategoriaLancamento } from '../useCategoriasLancamento';
 
@@ -80,12 +81,27 @@ export default function CategoriaLancamentoForm({
   const [tipo, setTipo] = useState<TipoCategoriaLancamento>(categoria?.tipo ?? 'saida');
   const [cor, setCor] = useState(categoria?.cor ?? 'azul');
   const [icone, setIcone] = useState(categoria?.icone ?? 'pricetag-outline');
+  /** Numero cru ("500.00") do campo; vazio = sem limite. */
+  const [limite, setLimite] = useState(
+    categoria?.limite_mensal != null ? categoria.limite_mensal.toFixed(2) : '',
+  );
   const [salvando, setSalvando] = useState(false);
 
   const salvar = (): void => {
     void (async (): Promise<void> => {
       setSalvando(true);
-      const salvou = await onSalvar({ nome, tipo, cor, icone }, categoria);
+      const valorLimite = Number(limite);
+      const salvou = await onSalvar(
+        {
+          nome,
+          tipo,
+          cor,
+          icone,
+          // Entrada nao tem limite; campo vazio ou zero tira o limite.
+          limite_mensal: tipo === 'saida' && valorLimite > 0 ? valorLimite : null,
+        },
+        categoria,
+      );
       setSalvando(false);
 
       if (salvou) {
@@ -133,6 +149,23 @@ export default function CategoriaLancamentoForm({
         />
       </View>
 
+      {tipo === 'saida' && (
+        <View style={styles.bloco}>
+          <Text style={sharedStyles.label}>Limite mensal (opcional)</Text>
+          <BrazilianIntegerInput
+            value={limite}
+            onChangeValue={setLimite}
+            decimalScale={2}
+            placeholder="Sem limite"
+            style={sharedStyles.input}
+            accessibilityLabel="Limite mensal da categoria"
+          />
+          <Text style={styles.dica}>
+            A tela Mês avisa quando, no ritmo atual, o gasto da categoria vai passar disso.
+          </Text>
+        </View>
+      )}
+
       <Text style={sharedStyles.label}>Cor</Text>
       <View style={styles.bloco}>
         <SeletorCor valor={cor} onChange={setCor} />
@@ -169,6 +202,11 @@ export default function CategoriaLancamentoForm({
 }
 
 const useStyles = makeStyles((colors) => ({
+  dica: {
+    marginTop: spacing.xs,
+    fontSize: fontSize.caption,
+    color: colors.textMuted,
+  },
   previa: {
     alignItems: 'center',
     gap: spacing.sm,

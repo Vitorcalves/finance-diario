@@ -40,6 +40,17 @@ por dia, por categoria e por localidade). Dá para navegar para meses passados e
 - "+ R$ X em parcelas e assinaturas a vencer neste mês", quando há comprometido.
 - Duas caixas: **Média por dia** e **Projeção do mês** (mês corrente ou futuro) ou **Entradas** (mês passado).
 
+### Limites por categoria (`LimitesCategoria`)
+
+- Logo abaixo do resumo, só quando alguma categoria de saída tem limite mensal (definido em
+  [Categorias de lançamento](CategoriasLancamento.md)).
+- Uma linha por categoria: ícone, nome, "R$ gasto de R$ limite · projeção R$ X", o percentual já gasto e uma barra. A
+  parte cheia da barra é o realizado; a parte clara, o que a projeção ainda soma até o fim do mês.
+- Cor pela situação: verde dentro do limite, amarelo quando a projeção passa ("No ritmo atual, Mercado estoura dia
+  22.") e vermelho quando o realizado já passou ("Mercado estourou o limite dia 18: R$ 40,00 acima.").
+- Ordem: o que já estourou, o que vai estourar (o mais cedo antes) e o resto, do mais cheio para o mais vazio.
+- Tocar numa linha abre a busca com os lançamentos da categoria no mês.
+
 ### Acumulado (`GraficoAcumulado`)
 
 - Curva suave do gasto realizado somado dia a dia, com área em gradiente, e a escala (valor do topo) no título.
@@ -82,11 +93,12 @@ Sem nenhum lançamento no mês: "Nenhum lançamento neste mês" e a dica de regi
 |----------------------------------|---------------------------------------------------------------------------|
 | `index.tsx`                      | Header, seletor, gesto de arrastar, animação e os blocos                  |
 | `useMensal.ts`                   | Carga do mês e todos os números derivados                                 |
-| `types.ts`                       | `DiaDoMes`, `ResumoMes`, `ComparativoMes`, `DetalheDoDia`, `GastoPorLocal`, `GastoPorCategoria` |
+| `types.ts`                       | `DiaDoMes`, `ResumoMes`, `ComparativoMes`, `DetalheDoDia`, `GastoPorLocal`, `GastoPorCategoria`, `LimiteDaCategoria` |
 | `charts.ts`                      | Alturas, proporções e a curva monótona dos gráficos                       |
 | `comparativo.ts`                 | Acumulado do mês anterior encaixado nos dias do mês exibido               |
 | `components/SeletorMes.tsx`      | Navegação entre meses                                                     |
 | `components/ResumoMes.tsx`       | Cartão de resumo                                                          |
+| `components/LimitesCategoria.tsx`| Gasto, projeção e aviso de estouro das categorias com limite              |
 | `components/GraficoAcumulado.tsx`| Curva do acumulado com projeção e o mês anterior ao fundo                 |
 | `components/GraficoDiario.tsx`   | Barras por dia                                                            |
 | `components/DetalheDia.tsx`      | Lançamentos do dia escolhido                                              |
@@ -102,6 +114,7 @@ MensalView
     └── Animated.View (gesto de arrastar)
         ├── EmptyState (mês vazio)
         ├── ResumoMes
+        ├── LimitesCategoria (só com algum limite)
         ├── GraficoAcumulado (Svg) + EixoDias
         ├── GraficoDiario + EixoDias → DetalheDia
         ├── GraficoCategoria
@@ -148,6 +161,11 @@ durante a busca do próximo.
 - **Escalas:** acumulado = maior entre realizado, projeção, total do mês passado e 1; diária = maior gasto ou
   comprometido de um dia.
 - **`gastoPorCategoria`** e **`gastoPorLocal`:** só saídas já realizadas, ordenadas do maior para o menor.
+- **`limites`:** para cada categoria de saída com `limite_mensal`, `avaliarLimite` (`utils/limiteCategoria.ts`)
+  com os lançamentos dela no mês. O gasto e a projeção saem do mesmo `projetarMes` do resumo. O dia do estouro sai do
+  acumulado dia a dia: o realizado até hoje e, em cada dia que falta, o comprometido daquele dia mais a média dos
+  gastos avulsos da categoria (a mesma conta da curva tracejada). No mês passado só o realizado conta; no futuro, só o
+  comprometido. Gastar exatamente o limite não estoura.
 - **`detalheDia`:** o dia escolhido e os lançamentos dele.
 
 ### Projeção (`utils/projecaoMes.ts`)
@@ -186,6 +204,8 @@ Utilitários: `projetarMes` (`utils/projecaoMes.ts`), `Locais` (`utils/local.ts`
 - `src/views/Mensal/comparativo.test.ts`: acumulado do mês anterior (soma por dia, entradas de fora, meses de
   tamanhos diferentes).
 - `src/utils/projecaoMes.test.ts`: projeção nas três situações.
+- `src/utils/limiteCategoria.test.ts`: dia do estouro, já estourado, parcela no dia dela, gasto com hora, mês
+  passado e futuro, e a ordem da lista.
 - `src/models/lancamentos.test.ts`: o fluxo de gastos inclui a parcela no cartão e exclui o pagamento da fatura.
 - `src/models/materializacaoPlanos.test.ts`: a entrada programada entra como receita do mês.
 
@@ -193,4 +213,5 @@ Utilitários: `projetarMes` (`utils/projecaoMes.ts`), `Locais` (`utils/local.ts`
 
 - Os locais (Muriaé, Viçosa) são um catálogo fixo em `utils/local.ts`, sem tabela; o local de cada lançamento vem da
   preferência "Local padrão" do Menu.
-- O limite mensal por categoria (Tarefas, item 6) deve usar a projeção que esta tela já calcula.
+- O limite mensal por categoria usa a mesma projeção do resumo, feita só com os lançamentos de cada categoria. O aviso
+  só aparece nesta tela; a Home não mostra.

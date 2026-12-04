@@ -12,12 +12,16 @@ import {
   Text,
 } from '../../components/ui';
 import { type ContaComSaldo, podeRemoverConta } from '../../models/contas';
+import type { DadosRendimento } from '../../models/lancamentos';
 import type { MenuStackParamList } from '../../routes/types';
 import { makeStyles, spacing, useTheme } from '../../theme';
 import { valorDaConta } from '../../utils/contas';
 import { toCurrency } from '../../utils/format';
 import ContaCard from './components/ContaCard';
 import ContaFormModal from './components/ContaFormModal';
+import RendimentoReservaModal, {
+  type AberturaRendimento,
+} from './components/RendimentoReservaModal';
 import ReservaDetalheModal from './components/ReservaDetalheModal';
 import ResumoContas from './components/ResumoContas';
 import TransferenciaReservaModal, {
@@ -49,6 +53,9 @@ export default function ContasView(): React.ReactNode {
     remover,
     reativar,
     transferir,
+    categoriasEntrada,
+    prepararRendimento,
+    lancarRendimento,
     detalhe,
     abrirDetalhe,
     fecharDetalhe,
@@ -70,6 +77,9 @@ export default function ContasView(): React.ReactNode {
     reserva: ContaComSaldo;
   } | null>(null);
   const [salvandoTransferencia, setSalvandoTransferencia] = useState(false);
+  /** Reserva do painel de rendimento; `null` com o painel fechado. */
+  const [rendimento, setRendimento] = useState<AberturaRendimento | null>(null);
+  const [salvandoRendimento, setSalvandoRendimento] = useState(false);
 
   const abrirFormulario = (conta: ContaComSaldo | null): void => {
     setContaEditando(conta);
@@ -86,6 +96,19 @@ export default function ContasView(): React.ReactNode {
       return await transferir(dados);
     } finally {
       setSalvandoTransferencia(false);
+    }
+  };
+
+  const abrirRendimento = (reserva: ContaComSaldo): void => {
+    void prepararRendimento(reserva).then(setRendimento);
+  };
+
+  const confirmarRendimento = async (dados: DadosRendimento): Promise<boolean> => {
+    setSalvandoRendimento(true);
+    try {
+      return await lancarRendimento(dados);
+    } finally {
+      setSalvandoRendimento(false);
     }
   };
 
@@ -200,6 +223,7 @@ export default function ContasView(): React.ReactNode {
                         ? (): void => setTransferencia({ modo: 'resgate', reserva: conta })
                         : undefined
                     }
+                    onRendimento={reservaAtiva ? (): void => abrirRendimento(conta) : undefined}
                     onVerFaturas={
                       conta.ativo && conta.tipo === 'cartao'
                         ? (): void => verFaturas(conta)
@@ -239,6 +263,14 @@ export default function ContasView(): React.ReactNode {
         salvando={salvandoTransferencia}
         onFechar={(): void => setTransferencia(null)}
         onConfirmar={confirmarTransferencia}
+      />
+
+      <RendimentoReservaModal
+        abertura={rendimento}
+        categorias={categoriasEntrada}
+        salvando={salvandoRendimento}
+        onFechar={(): void => setRendimento(null)}
+        onConfirmar={confirmarRendimento}
       />
 
       <ReservaDetalheModal detalhe={detalhe} onFechar={fecharDetalhe} />

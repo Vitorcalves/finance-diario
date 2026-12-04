@@ -46,6 +46,12 @@ Dá para filtrar por produto ou pelo código de barras lido na câmera.
 - Com mais de um registro: "+12,5% acima do menor preço já pago" ou "Está no menor preço já registrado".
 - Tocar no cabeçalho abre a lista de registros, do mais recente para o mais antigo: data, mercado (e a variante, no
   agrupamento por produto), preço (verde quando é o menor do grupo) e o preço por unidade.
+- **Apagar um preço (tarefa 8):** cada registro aberto é uma `SwipeableRow`; arrastar para o lado mostra "Apagar".
+  Apaga na hora, sem perguntar, e o aviso "Preço de R$ 249,00 apagado" oferece "Desfazer" por 5 segundos, que grava
+  de novo o mesmo registro (mesmo id e datas). Serve para um preço digitado errado, que senão fica para sempre na
+  Análise de preços e vira um salto na Inflação pessoal, que leem a mesma tabela. O registro sai da lista sem
+  recarregar a tela, e as métricas do grupo são refeitas na hora. A frente da linha repete a cor do cartão (destacado
+  ou não), porque cobre o fundo dele.
 
 ### Estados
 
@@ -105,6 +111,7 @@ nome.
 | Função                    | Módulo                 | Tabelas              |
 |---------------------------|------------------------|----------------------|
 | `listHistoricoPreco`      | `historicoPreco.ts`    | `historico_preco`    |
+| `deleteHistoricoPrecoById` e `insertHistoricoPreco` (Desfazer) | `historicoPreco.ts` | `historico_preco` |
 | `listProdutos`            | `produtos.ts`          | `produtos`           |
 | `listProdutoVariantes`    | `produtoVariantes.ts`  | `produto_variantes`  |
 | `listMarcas`              | `marcas.ts`            | `marcas`             |
@@ -121,6 +128,7 @@ Utilitários: `precoPorUnidadePrimaria` e `rotuloVariantePorId` (`utils/variante
 
 - `src/views/HistoricoPrecos/normalizacao.test.ts`: normalização por grupo, registros sem medida, unidades
   incompatíveis e a base de comparação.
+- `src/models/historicoPreco.test.ts`: apagar só o registro escolhido e o "Desfazer" gravando o mesmo registro.
 - `src/models/exclusaoLogica.test.ts`: o histórico continua depois de excluir produto, variante ou empresa.
 - `src/utils/variantes.test.ts` e `src/utils/unidades.test.ts`.
 

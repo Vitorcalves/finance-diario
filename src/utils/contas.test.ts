@@ -1,7 +1,14 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ContaComSaldo } from '../models/contas';
-import { agruparContas, corDaConta, descreverConta, progressoDaMeta, valorDaConta } from './contas';
+import {
+  agruparContas,
+  corDaConta,
+  descreverConta,
+  movimentoNaReserva,
+  progressoDaMeta,
+  valorDaConta,
+} from './contas';
 
 const conta = (parcial: Partial<ContaComSaldo>): ContaComSaldo => ({
   id: 'c1',
@@ -140,5 +147,47 @@ describe('corDaConta', () => {
     assert.equal(corDaConta({ tipo: 'reserva', cor: '' }, corCategoria), 'paleta:azul');
     assert.equal(corDaConta({ tipo: 'cartao', cor: 'verdinho' }, corCategoria), 'paleta:violeta');
     assert.equal(corDaConta({ tipo: 'cartao', cor: '#abc' }, corCategoria), 'paleta:violeta');
+  });
+});
+
+describe('movimentoNaReserva', () => {
+  const linha = (
+    valor: number,
+    contaId: string,
+    contaDestinoId: string | null,
+    descricao = '',
+  ): { valor: number; descricao: string; conta_id: string; conta_destino_id: string | null } => ({
+    valor,
+    descricao,
+    conta_id: contaId,
+    conta_destino_id: contaDestinoId,
+  });
+
+  test('aporte: a transferencia que chega entra com o sinal invertido', () => {
+    assert.deepEqual(movimentoNaReserva(linha(-300, 'caixa', 'reserva'), 'reserva'), {
+      tipo: 'aporte',
+      efeito: 300,
+      rotulo: 'Aporte',
+    });
+  });
+
+  test('resgate: a transferencia que sai da reserva', () => {
+    assert.deepEqual(movimentoNaReserva(linha(-200, 'reserva', 'caixa', 'Viagem'), 'reserva'), {
+      tipo: 'resgate',
+      efeito: -200,
+      rotulo: 'Viagem',
+    });
+  });
+
+  test('rendimento: entrada lancada direto na reserva (antes aparecia como resgate)', () => {
+    assert.deepEqual(movimentoNaReserva(linha(42.17, 'reserva', null), 'reserva'), {
+      tipo: 'rendimento',
+      efeito: 42.17,
+      rotulo: 'Rendimento',
+    });
+  });
+
+  test('retirada: gasto pago direto com a reserva', () => {
+    assert.equal(movimentoNaReserva(linha(-15, 'reserva', null), 'reserva').tipo, 'retirada');
   });
 });

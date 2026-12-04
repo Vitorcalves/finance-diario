@@ -18,12 +18,23 @@ import {
   somarPorTipo,
   type TotaisPorTipo,
   totalAportadoNoMes,
+  totalRendidoNoMes,
+  ultimaCategoriaDeRendimento,
   updateConta,
   ValidacaoContaError,
 } from '../../models/contas';
-import { registrarLancamento } from '../../models/lancamentos';
+import {
+  type CategoriaLancamento,
+  listCategoriasLancamento,
+} from '../../models/categoriasLancamento';
+import {
+  type DadosRendimento,
+  registrarLancamento,
+  registrarRendimento,
+} from '../../models/lancamentos';
 import { agruparContas, type SecaoContas } from '../../utils/contas';
 import { Locais } from '../../utils/local';
+import type { AberturaRendimento } from './components/RendimentoReservaModal';
 import type { DetalheReserva } from './components/ReservaDetalheModal';
 import type { DadosTransferenciaReserva } from './components/TransferenciaReservaModal';
 
@@ -57,6 +68,12 @@ export type UseContas = {
   reativar: (conta: ContaComSaldo) => void;
   /** Grava o aporte/resgate como transferencia entre as duas contas. */
   transferir: (dados: DadosTransferenciaReserva) => Promise<boolean>;
+  /** Categorias de entrada, para classificar o rendimento. */
+  categoriasEntrada: CategoriaLancamento[];
+  /** Reserva e categoria sugerida (a do ultimo rendimento) para o painel de rendimento. */
+  prepararRendimento: (reserva: ContaComSaldo) => Promise<AberturaRendimento>;
+  /** Grava o rendimento direto na reserva (tarefa 9). */
+  lancarRendimento: (dados: DadosRendimento) => Promise<boolean>;
   /** Detalhe carregado da reserva (saldo, meta, extrato); `null` com painel fechado. */
   detalhe: DetalheReserva | null;
   /** Carrega saldo, movimentos e aportes do mes da reserva. */
@@ -75,11 +92,16 @@ export function useContas(): UseContas {
   const [contas, setContas] = useState<ContaComSaldo[]>([]);
   const [loading, setLoading] = useState(true);
   const [detalhe, setDetalhe] = useState<DetalheReserva | null>(null);
+  const [categoriasEntrada, setCategoriasEntrada] = useState<CategoriaLancamento[]>([]);
 
   const carregar = useCallback(async (): Promise<void> => {
     try {
-      const contasDoBanco = await listContasComSaldo();
+      const [contasDoBanco, categorias] = await Promise.all([
+        listContasComSaldo(),
+        listCategoriasLancamento(),
+      ]);
       setContas(contasDoBanco);
+      setCategoriasEntrada(categorias.filter((categoria) => categoria.tipo === 'entrada'));
     } catch (error: unknown) {
       console.error('Erro ao carregar contas:', error);
       Alert.alert('Erro', 'Não foi possível carregar as contas');
@@ -256,15 +278,55 @@ export function useContas(): UseContas {
     [carregar, contas, toast],
   );
 
+  const prepararRendimento = useCallback(
+    async (reserva: ContaComSaldo): Promise<AberturaRendimento> => {
+      try {
+        return { reserva, categoriaSugerida: await ultimaCategoriaDeRendimento(reserva.id) };
+      } catch (error: unknown) {
+        // Sem a sugestao o painel abre do mesmo jeito, so sem categoria.
+        console.error('Erro ao buscar a categoria do ultimo rendimento:', error);
+        return { reserva, categoriaSugerida: null };
+      }
+    },
+    [],
+  );
+
+  const lancarRendimento = useCallback(
+    async (dados: DadosRendimento): Promise<boolean> => {
+      if (!(dados.valor > 0)) {
+        Alert.alert('Confira o valor', 'Informe um valor maior que zero.');
+        return false;
+      }
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data)) {
+        Alert.alert('Confira a data', 'Informe uma data válida.');
+        return false;
+      }
+
+      try {
+        await registrarRendimento(dados, Locais.padrao);
+        await carregar();
+        toast.mostrar('Rendimento lançado');
+        return true;
+      } catch (error: unknown) {
+        console.error('Erro ao lançar rendimento:', error);
+        Alert.alert('Erro', 'Não foi possível lançar o rendimento');
+        return false;
+      }
+    },
+    [carregar, toast],
+  );
+
   const abrirDetalhe = useCallback(async (reserva: ContaComSaldo): Promise<void> => {
     try {
       const mesAtual = dayjs().format('YYYY-MM');
-      const [movimentos, aportadoNoMes] = await Promise.all([
+      const [movimentos, aportadoNoMes, rendidoNoMes] = await Promise.all([
         listMovimentosDaConta(reserva.id),
         totalAportadoNoMes(reserva.id, mesAtual),
+        totalRendidoNoMes(reserva.id, mesAtual),
       ]);
 
-      setDetalhe({ reserva, movimentos, aportadoNoMes, mesAtual });
+      setDetalhe({ reserva, movimentos, aportadoNoMes, rendidoNoMes, mesAtual });
     } catch (error: unknown) {
       console.error('Erro ao carregar o detalhe da reserva:', error);
       Alert.alert('Erro', 'Não foi possível carregar o detalhe da reserva');
@@ -317,6 +379,9 @@ export function useContas(): UseContas {
     remover,
     reativar,
     transferir,
+    categoriasEntrada,
+    prepararRendimento,
+    lancarRendimento,
     detalhe,
     abrirDetalhe,
     fecharDetalhe,

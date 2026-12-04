@@ -4,7 +4,6 @@ import { Alert, View } from 'react-native';
 import dayjs from 'dayjs';
 import { v4 as uuidv4 } from 'uuid';
 import BrazilianDateInput from '../../../components/BrazilianDateInput';
-import BrazilianIntegerInput from '../../../components/BrazilianIntegerInput';
 import NomeSimplesForm from '../../../components/NomeSimplesForm';
 import SeletorCategoria from '../../../components/SeletorCategoria';
 import SeletorMultiplo from '../../../components/SeletorMultiplo';
@@ -32,10 +31,12 @@ import { opcoesDeEmpresa, sugerirCategoriaDaEmpresa } from '../../../utils/empre
 import { formatarData, toCurrency } from '../../../utils/format';
 import { vibrarAviso } from '../../../utils/haptics';
 import { useCatalogoLancamento } from '../useCatalogoLancamento';
+import { useContaNoValor } from '../useContaNoValor';
 import type { ItemLancamento, NovoLancamento, RascunhoLancamento, TipoLancamento } from '../types';
 import LancamentoItemCard from './LancamentoItemCard';
 import LancamentoItemForm, { type DadosItemLancamento } from './LancamentoItemForm';
 import ParcelamentoSelector from './ParcelamentoSelector';
+import ValorComConta from './ValorComConta';
 
 const todayIso = (): string => dayjs().format('YYYY-MM-DD');
 const ontemIso = (): string => dayjs().subtract(1, 'day').format('YYYY-MM-DD');
@@ -89,7 +90,8 @@ export default function NovoLancamentoForm({
   const [descricao, setDescricao] = useState(rascunho?.descricao ?? '');
   const [data, setData] = useState(rascunho?.data ?? todayIso());
   const [dataInputKey, setDataInputKey] = useState(0);
-  const [valorManual, setValorManual] = useState(
+  /** Campo de valor com a conta rapida (+ − × ÷) da tarefa F5. */
+  const contaValor = useContaNoValor(
     rascunho?.valor && rascunho.valor > 0 ? rascunho.valor.toFixed(2) : '',
   );
   const [salvando, setSalvando] = useState(false);
@@ -227,7 +229,9 @@ export default function NovoLancamentoForm({
     [itens],
   );
 
-  const totalLancamento = itens.length > 0 ? totalItens : Number(valorManual) || 0;
+  /** Sem itens, vale o campo de valor, com a conta rapida ja resolvida. */
+  const valorDoCampo = contaValor.resultado.ok ? contaValor.resultado.valor : 0;
+  const totalLancamento = itens.length > 0 ? totalItens : valorDoCampo;
 
   const contaSelecionada = catalogo.contas.find((conta) => conta.id === contaId);
   const ehTransferencia = tipo === 'transferencia';
@@ -300,7 +304,7 @@ export default function NovoLancamentoForm({
     setDescricao('');
     setData(todayIso());
     setDataInputKey((atual) => atual + 1);
-    setValorManual('');
+    contaValor.limpar();
     setParcelado(false);
     setParcelas(2);
     setPrimeiraParcela(todayIso());
@@ -372,6 +376,16 @@ export default function NovoLancamentoForm({
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dataFinal)) {
       avisar('Informe uma data válida.');
+      return;
+    }
+
+    if (itens.length === 0 && !contaValor.resultado.ok) {
+      avisar(contaValor.resultado.erro);
+      return;
+    }
+
+    if (itens.length === 0 && contaValor.conta && totalLancamento <= 0) {
+      avisar(`A conta deu ${toCurrency(totalLancamento)}. O valor precisa ser maior que zero.`);
       return;
     }
 
@@ -496,17 +510,7 @@ export default function NovoLancamentoForm({
 
       <View style={styles.valorBloco}>
         {itens.length === 0 ? (
-          <>
-            <Text style={styles.valorRotulo}>Valor</Text>
-            <BrazilianIntegerInput
-              value={valorManual}
-              onChangeValue={setValorManual}
-              decimalScale={2}
-              placeholder="0,00"
-              style={[styles.valorInput, { color: corTotal }]}
-              accessibilityLabel="Valor do lançamento"
-            />
-          </>
+          <ValorComConta conta={contaValor} cor={corTotal} />
         ) : (
           <>
             <Text style={styles.valorRotulo}>
@@ -717,15 +721,6 @@ const useStyles = makeStyles((colors) => ({
     fontSize: fontSize.caption,
     fontWeight: fontWeight.medium,
     color: colors.textMuted,
-  },
-  valorInput: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
-    fontSize: 40,
-    fontWeight: fontWeight.heavy,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 0,
   },
   valorTotal: {
     fontSize: 40,

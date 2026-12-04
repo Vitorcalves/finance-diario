@@ -5,6 +5,7 @@ import {
   ROTULO_TIPO_CONTA,
   type TipoConta,
 } from '../models/contas';
+import type { Transacoes } from '../models/transacoesModel';
 import { CORES_CATEGORIA, type CorCategoria } from '../theme/colors';
 import { toCurrency } from './format';
 
@@ -154,3 +155,48 @@ export const agruparContas = (contas: ContaComSaldo[]): SecaoContas[] =>
       chave === 'inativas' ? !conta.ativo : Boolean(conta.ativo) && conta.tipo === chave,
     ),
   })).filter((secao) => secao.contas.length > 0);
+
+/** O que um movimento foi para a reserva, no extrato dela. */
+export type TipoMovimentoReserva = 'aporte' | 'resgate' | 'rendimento' | 'retirada';
+
+export type MovimentoReserva = {
+  tipo: TipoMovimentoReserva;
+  /** Efeito no saldo da reserva: positivo entra, negativo sai. */
+  efeito: number;
+  /** Descricao gravada ou, sem ela, o nome do tipo. */
+  rotulo: string;
+};
+
+const ROTULO_MOVIMENTO_RESERVA: Record<TipoMovimentoReserva, string> = {
+  aporte: 'Aporte',
+  resgate: 'Resgate',
+  rendimento: 'Rendimento',
+  retirada: 'Retirada',
+};
+
+/**
+ * Le uma linha de `transacoes` do ponto de vista da reserva. Na
+ * transferencia a mesma linha carrega as duas pontas (valor negativo saindo
+ * da origem); a entrada lancada direto na reserva e um rendimento, e uma
+ * saida direta (gasto pago com a reserva) e uma retirada.
+ */
+export const movimentoNaReserva = (
+  movimento: Pick<Transacoes, 'valor' | 'descricao' | 'conta_id' | 'conta_destino_id'>,
+  reservaId: string,
+): MovimentoReserva => {
+  const tipo: TipoMovimentoReserva =
+    movimento.conta_destino_id === reservaId
+      ? 'aporte'
+      : movimento.conta_destino_id
+        ? 'resgate'
+        : movimento.valor > 0
+          ? 'rendimento'
+          : 'retirada';
+  const efeito = movimento.conta_destino_id === reservaId ? -movimento.valor : movimento.valor;
+
+  return {
+    tipo,
+    efeito: efeito + 0,
+    rotulo: movimento.descricao || ROTULO_MOVIMENTO_RESERVA[tipo],
+  };
+};

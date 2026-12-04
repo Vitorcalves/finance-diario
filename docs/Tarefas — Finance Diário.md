@@ -53,7 +53,7 @@ Em ordem: a primeira tarefa não concluída é a próxima a fazer.
   trazem só os ativos e as telas de histórico pedem `{ comExcluidos: true }` (`src/models/exclusaoLogica.ts`; regra em
   [docs/telas](telas/README.md), seção "Exclusão lógica dos cadastros"). Os alertas dos quatro cadastros dizem o que
   sai e o que fica. Não há tela para desfazer uma exclusão.
-- [ ] **12. Criptografar o backup exportado:** o JSON de Integração › Exportar sai em texto puro, com o banco inteiro
+- [x] **12. Criptografar o backup exportado:** o JSON de Integração › Exportar sai em texto puro, com o banco inteiro
   (inclusive o `api_token`, ver S4), para o Drive, os Downloads ou o WhatsApp. Cifrar o arquivo com a senha de
   `EXPO_PUBLIC_SENHA_BACKUP`, no `.env.local`, que fica fora do git (o `.gitignore` já ignora `.env*.local`).
     - Formato: envelope JSON `finance-diario-backup-cifrado`, versão 1, com os parâmetros do scrypt (sal aleatório por
@@ -87,10 +87,22 @@ Em ordem: a primeira tarefa não concluída é a próxima a fazer.
       r = 8, p = 1) saiu de uma medida no computador sem JIT (1,5 s). O tempo real aparece em Exportar ("chave
       derivada em X s"): abaixo de 1 s, dobrar o N; acima de 2 s, cortar pela metade. Medir no build de release: o de
       desenvolvimento costuma ser mais lento. O fluxo não foi testado no emulador nem no aparelho.
-- [ ] **8. Apagar preço do histórico:** nenhuma tela apaga um registro do histórico de preços. Um preço digitado errado
+- [x] **8. Apagar preço do histórico:** nenhuma tela apaga um registro do histórico de preços. Um preço digitado errado
   (R$
   249,00 no lugar de R$ 24,90) fica para sempre na Análise de preços e vira um salto na Inflação pessoal. O model
-  já tem `deleteHistoricoPrecoById`.
+  já tem `deleteHistoricoPrecoById`. Feito: no Histórico de preços, com o grupo aberto, arrastar um registro para o
+  lado mostra "Apagar"; apaga na hora e o aviso oferece "Desfazer", que grava o mesmo registro de volta
+  (`excluirRegistro` em `useHistoricoPrecos`). Testes em `src/models/historicoPreco.test.ts`; doc em
+  [HistoricoPrecos](telas/HistoricoPrecos.md).
+- [x] **9. adicionar a possibilidade de adicionar aportes de rendimentos** pois hoje tenho q dar entrada no saldo e
+  depois transferir para a reserva valores q sao rendimentos mensais dos valores. Feito: botão **Rendeu** no cartão
+  da reserva (Menu › Contas e cartões) lança o rendimento direto na reserva, como uma entrada nela, sem passar pelo
+  caixa (`registrarRendimento` em `src/models/lancamentos.ts`). Categoria de entrada opcional, sugerida pela do
+  último rendimento. Conta como receita no mês, como a entrada no caixa contava. O extrato da reserva mostra os
+  rendimentos e "Rendeu neste mês" (antes uma entrada direta aparecia como resgate). Sem migration. Testes em
+  `src/models/rendimentos.test.ts` e `src/utils/contas.test.ts`; doc em [Contas](telas/Contas.md).
+
+
 - [x] **10. Nomes repetidos nos cadastros:** Marcas, Empresas e Categorias de produto aceitam nomes repetidos (as tags
   já
   recusam, sem diferenciar maiúsculas nem acentos). Duas marcas "Camil" dividem as variantes entre rótulos iguais.
@@ -101,8 +113,20 @@ Em ordem: a primeira tarefa não concluída é a próxima a fazer.
   e categoria no formulário de produto) mostram "Já existe a marca "Camil"." no alerta "Nome repetido". O nome de um
   cadastro excluído pode ser usado de novo. Editar sem trocar o nome sempre passa. Não teve migration: os repetidos
   que já existiam continuam no banco, e é preciso renomear ou excluir um deles à mão.
-- [ ] **11. Limite mensal por categoria:** definir um limite por categoria de lançamento e, usando a projeção que a tela
-  Mês já calcula, avisar algo como "no ritmo atual, Mercado estoura dia 22".
+- [x] **11. Limite mensal por categoria:** definir um limite por categoria de lançamento e, usando a projeção que a tela
+  Mês já calcula, avisar algo como "no ritmo atual, Mercado estoura dia 22". Feito: campo "Limite mensal (opcional)"
+  nas categorias de saída (Menu › Categorias de lançamento), gravado em `categorias_lancamento.limite_mensal`
+  (migration 022). A tela Mês ganhou o cartão "Limites por categoria", logo abaixo do resumo, com a barra do gasto, a
+  projeção e o aviso ("No ritmo atual, Compras estoura dia 26." ou "Mercado estourou o limite dia 18: R$ 40,00
+  acima."). A conta fica em `src/utils/limiteCategoria.ts` e usa o mesmo `projetarMes` do resumo. Testes em
+  `src/utils/limiteCategoria.test.ts` e `src/models/categoriasLancamento.test.ts`; doc em [Mês](telas/Mensal.md)
+  e [Categorias de lançamento](telas/CategoriasLancamento.md).
+- [x] **13. no lancamento q tiver nota fiscal adicionar um botao para abrir uma dialog com os detalhes da nota fiscal**
+  Feito: o lançamento lido do QR Code (com `chave_nfce`) mostra o botão **Nota** na lista da Home e da Busca. Ele abre
+  o painel "Nota fiscal (NFC-e)" com total, data, emitente, CNPJ, número e série, mês de emissão e UF, os itens e a
+  chave de acesso em blocos, com "Compartilhar chave". CNPJ, número, série e mês saem da própria chave
+  (`src/utils/detalhesNotaFiscal.ts`); o app não guarda a página da SEFAZ, então pagamentos e tributos da nota não
+  aparecem. Sem migration. Testes em `src/utils/detalhesNotaFiscal.test.ts`; doc em [Home](telas/Home.md).
 
 ## Ajustes menores
 
@@ -257,7 +281,7 @@ As que mais combinam com o que o app já faz: F1, F3, F9, F16 e F17.
 
 ### Lançar mais rápido
 
-- [ ] **F1. Ler a nota fiscal pelo QR Code:** apontar a câmera para o QR Code do cupom (NFC-e) e abrir o
+- [x] **F1. Ler a nota fiscal pelo QR Code:** apontar a câmera para o QR Code do cupom (NFC-e) e abrir o
   `NovoLancamentoForm` já com empresa, data, itens e valor, para só conferir e lançar. Caminho escolhido em
   15/11/2026: a página de consulta da SEFAZ abre numa WebView dentro do app, o usuário passa pela verificação e o app
   lê o HTML. Começar por MG. Pede build nativo a partir da F1.2.
@@ -311,7 +335,7 @@ As que mais combinam com o que o app já faz: F1, F3, F9, F16 e F17.
           A Home passa a guardar o `rascunho` e a trocar a `key` do formulário, como a tela Notas para lançar.
         - Testes: chave válida, dígito errado, QR Code das versões 2 e 3, contingência, outro estado, CNPJ com
           letras e texto que não é nota. Usar chaves de cupons de verdade.
-    - [ ] **F1.2 Tela de consulta com WebView (pede build nativo):** `src/components/ConsultaNfce.tsx`, modal de tela
+    - [x] **F1.2 Tela de consulta com WebView (pede build nativo):** `src/components/ConsultaNfce.tsx`, modal de tela
       cheia como o scanner. Código feito; falta o "Pronto quando" no aparelho. Diferenças do plano: a WebView é
       carregada sob demanda (o pacote pede o módulo nativo ao ser importado e derrubaria um build antigo); o
       `originWhitelist` é `['*']` (com o padrão, endereço fora da lista abre em outro app, antes do filtro); nova
@@ -401,7 +425,7 @@ As que mais combinam com o que o app já faz: F1, F3, F9, F16 e F17.
           `itemNota`.
         - Backup: o export lê as tabelas do `sqlite_master`, então a tabela e a coluna novas entram sozinhas.
           Testar a importação de um backup antigo, sem a coluna.
-    - [ ] **F1.6 Documentação e extras:**
+    - [x] **F1.6 Documentação e extras:**
         - [x] Atualizar `docs/telas/Home.md` (atalho, fluxo e item do lançamento), o
           [README das telas](telas/README.md) (migration 021, `ConsultaNfce`, modo do scanner, utilitários novos) e o
           Relatório de telas.

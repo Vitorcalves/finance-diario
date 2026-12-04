@@ -1,4 +1,5 @@
 import type { Transacoes } from '../../models/transacoesModel';
+import type { AvaliacaoLimite } from '../../utils/limiteCategoria';
 
 export type DiaDoMes = {
   /** Data no formato YYYY-MM-DD. */
@@ -66,4 +67,14 @@ export type GastoPorCategoria = {
   gasto: number;
   /** Quantos lancamentos entraram na soma. */
   lancamentos: number;
+};
+
+/** Categoria com limite mensal e como o mes esta indo contra ele. */
+export type LimiteDaCategoria = AvaliacaoLimite & {
+  categoriaId: string;
+  nome: string;
+  icone: string;
+  cor: string;
+  /** "No ritmo atual, Mercado estoura dia 22"; `null` dentro do limite. */
+  aviso: string | null;
 };

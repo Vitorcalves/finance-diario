@@ -28,6 +28,8 @@ type TransacaoItemProps = {
   categoria?: CategoriaLancamento;
   /** Tags de evento do lancamento ("Viagem julho"). */
   tags?: Tag[];
+  /** Abre os detalhes da nota; o botao so aparece no lancamento lido do QR Code. */
+  onVerNotaFiscal?: () => void;
 };
 
 /**
@@ -40,6 +42,7 @@ export default function TransacaoItem({
   empresa,
   categoria,
   tags = [],
+  onVerNotaFiscal,
 }: TransacaoItemProps): React.ReactNode {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -49,6 +52,7 @@ export default function TransacaoItem({
   const previsto = ehFuturo(transacao.data);
   const entrada = transacao.valor > 0;
   const temItens = itens.length > 0;
+  const temNota = Boolean(transacao.chave_nfce) && onVerNotaFiscal !== undefined;
 
   const alternarItens = (): void => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -98,6 +102,21 @@ export default function TransacaoItem({
               <View style={styles.selo}>
                 <Text style={styles.seloTexto}>A vencer</Text>
               </View>
+            )}
+            {temNota && (
+              <Pressable
+                onPress={(): void => {
+                  vibrarSelecao();
+                  onVerNotaFiscal();
+                }}
+                hitSlop={8}
+                style={({ pressed }) => [styles.seloNota, pressed && styles.seloNotaPressionado]}
+                accessibilityRole="button"
+                accessibilityLabel={`Ver a nota fiscal de ${transacao.descricao}`}
+              >
+                <Ionicons name="receipt-outline" size={11} color={colors.primary} />
+                <Text style={styles.seloNotaTexto}>Nota</Text>
+              </Pressable>
             )}
             <Text style={styles.meta} numberOfLines={1}>
               {[
@@ -210,6 +229,24 @@ const useStyles = makeStyles((colors) => ({
     fontSize: fontSize.micro,
     fontWeight: fontWeight.bold,
     color: colors.info,
+  },
+  seloNota: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  seloNotaPressionado: {
+    backgroundColor: colors.primarySoft,
+  },
+  seloNotaTexto: {
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.bold,
+    color: colors.primary,
   },
   tags: {
     flexDirection: 'row',
